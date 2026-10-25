@@ -1,0 +1,274 @@
+% =====================================================================
+%  LIVING DOCUMENT -- Vorlage
+%  Kompilieren (lokal, TeX Live liegt in ~/texlive/2026):
+%    export PATH=~/texlive/2026/bin/universal-darwin:$PATH
+%    latexmk -pdf main.tex
+%  In Overleaf: Compiler "pdfLaTeX" einstellen, Biber läuft automatisch.
+%
+%  AUSZUFÜLLEN: alle mit \todo{...} markierten Stellen. Danach in
+%  Zeile "\todoaus" das Kommentarzeichen entfernen, damit keine roten
+%  Platzhalter mehr im PDF erscheinen.
+% =====================================================================
+
+\documentclass[
+  paper=a4,              % DIN A4
+  fontsize=10pt,         % Basis-Schriftgröße 10pt
+  DIV=calc,              % Satzspiegel automatisch berechnen (KOMA)
+  parskip=half,          % Absatzabstand statt Einrückung
+  chapterprefix=false,   % Kapitelüberschrift ohne "Kapitel 1"
+  numbers=noenddot,
+  captions=tableheading, % Tabellen: Überschrift (oben)
+  listof=totoc,
+  bibliography=totoc,
+  twoside=false
+]{scrreprt}
+
+% ------------------------- Sprache & Schrift -------------------------
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage[ngerman]{babel}
+\usepackage{lmodern}                      % einheitliche Schriftart
+\addtokomafont{disposition}{\rmfamily}    % Überschriften in derselben Schriftart
+\usepackage{microtype}
+
+% ------------------------- Tabellen & Bilder -------------------------
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{graphicx}
+\graphicspath{{bilder/}}
+\usepackage{caption}
+\captionsetup{font=small, labelfont=bf}
+\usepackage{xcolor}
+\usepackage{enumitem}
+
+% Linksbündige X-Spalte für tabularx
+\newcolumntype{L}{>{\raggedright\arraybackslash}X}
+
+% ------------------------- Literatur ---------------------------------
+\usepackage[babel, german=quotes]{csquotes}
+\usepackage[hidelinks]{hyperref}
+\hypersetup{
+  pdftitle={Living Document},
+  pdfauthor={Johannes Rehrl, Nathaniel Roumiantsev}
+}
+\usepackage[
+  backend=biber,
+  style=apa,            % APA-Zitierstil
+  urldate=long,          % "Abgerufen am 24. Oktober 2026"
+  uniquename=false
+]{biblatex}
+% Deutsche APA-Lokalisierung, falls vorhanden
+\IfFileExists{ngerman-apa.lbx}{%
+  \DeclareLanguageMapping{ngerman}{ngerman-apa}%
+}{%
+  \IfFileExists{german-apa.lbx}{\DeclareLanguageMapping{ngerman}{german-apa}}{}%
+}
+\addbibresource{literatur.bib}
+
+% ------------------------- Querverweise ------------------------------
+\usepackage[ngerman, nameinlink]{cleveref}   % \cref{...} -> "Abbildung 1" / "Tabelle 2"
+
+% ------------------------- Hilfsmakros -------------------------------
+% Platzhalter-Markierung. Zum "Scharfschalten" der Abgabe die nächste
+% Zeile aktivieren (Kommentarzeichen entfernen) -> Platzhalter werden
+% unsichtbar, damit nichts Rotes im PDF landet.
+% \todoaus
+\newif\ifzeigetodo\zeigetodotrue
+\newcommand{\todoaus}{\zeigetodofalse}
+\newcommand{\todo}[1]{\ifzeigetodo\textcolor{red}{\textbf{[TODO:} #1\textbf{]}}\fi}
+
+% Quellenangabe unter einer Abbildung
+\newcommand{\bildquelle}[1]{\\[-0.3em]{\footnotesize Quelle: #1}}
+% Vorlage für eine Abbildung (Quelle nur bei fremden Bildern):
+% \begin{figure}[htbp]
+%   \centering
+%   \includegraphics[width=0.75\linewidth]{dateiname.png}
+%   \caption{Titel der Abbildung.\bildquelle{\textcite{beispiel-online}}}
+%   \label{abb:name}
+% \end{figure}
+% Im Text darauf verweisen mit \cref{abb:name}.
+
+% Platzhalter-Box für noch fehlende Screenshots.
+% Später ersetzen durch: \includegraphics[width=0.8\linewidth]{dateiname}
+\newcommand{\platzhalterbild}[2][0.7\linewidth]{%
+  \fbox{\parbox[c][0.28\textheight][c]{#1}{\centering\footnotesize #2}}%
+}
+
+% Einheitliche Beiträge-Tabelle: \beitragstabelle{Label-Suffix}{Kapitelname}{Zeilen}
+\newcommand{\beitragstabelle}[3]{%
+  \begin{table}[htbp]
+    \centering
+    \caption{Beiträge der Gruppenmitglieder im Kapitel \enquote{#2}}
+    \label{tab:beitraege-#1}
+    \begin{tabularx}{\textwidth}{@{}>{\raggedright\arraybackslash}p{0.29\textwidth}L>{\raggedright\arraybackslash}p{0.22\textwidth}@{}}
+      \toprule
+      \textbf{Arbeitsschritt / Textanteil} & \textbf{Beschreibung} & \textbf{Verantwortlich} \\
+      \midrule
+      #3
+      \bottomrule
+    \end{tabularx}
+  \end{table}%
+}
+
+% =====================================================================
+\begin{document}
+
+% ------------------------- Titelseite --------------------------------
+\titlehead{\centering\small Universität zu Lübeck \\ Usability- und UX-Engineering, Wintersemester 2026/27}
+\title{Vault: Eine Web-App zur zeitgesteuerten Budgetfreigabe für Studierende}
+\author{%
+  Johannes Rehrl \and
+  Nathaniel Roumiantsev
+}
+\date{\today}
+\maketitle
+
+\tableofcontents
+
+% =====================================================================
+\chapter{Projektthema und Zielgruppe}
+\label{kap:projektthema}
+% Mindestumfang ohne Abschnitt "Beiträge": 150 Wörter (neues Projekt)
+% Wortzahl prüfen: siehe README.md
+
+\section{Vorläufiges Projektthema}
+\label{sec:thema}
+
+Wir möchten eine für das Smartphone optimierte Web-App entwickeln,
+die eingezahltes Geld verwaltet und dieses zeitgesteuert
+an die Nutzenden ausschüttet. Konkret heißt das, dass
+vorher definierte Beträge (z.\,B. 20,00~€ oder 5~\%) des eingezahlten Geldes in festgelegten
+Zyklen (täglich, wöchentlich, monatlich) ausgeschüttet werden.
+Dabei liegt der Fokus darauf, dass die Nutzenden keine Möglichkeit haben,
+dieses Guthaben vorzeitig auszahlen zu lassen und dadurch ihre Budgetgrenzen zu sprengen. Insbesondere sollen Impulskäufe, Fehleinschätzungen und Momente fehlender Selbstkontrolle verhindert werden.
+
+\section{Zielgruppe und Herausforderung}
+\label{sec:zielgruppe}
+
+Unsere Primärzielgruppe sind Studierende im Alter von 18--25 Jahren mit wenig Vorkenntnissen im Haushalten und niedrigem Einkommen.
+
+Aus unserer Beobachtung heraus haben viele Studierende nur sehr begrenzte Mittel zur Verfügung und scheitern durch fehlende Kenntnisse im Haushalten daran, ihre Budgetgrenzen einzuhalten. Anders als bei bereits vorhandenen Apps wird nicht nur das vergangene Ausgabeverhalten analysiert und dargestellt, sondern das künftige aktiv gesteuert.
+
+\section{Zusammenfassung der Annahmen aus der Kosten-Nutzen-Tabelle}
+\label{sec:annahmen-zusammenfassung}
+
+Die vollständige Kosten-Nutzen-Tabelle wird separat als Tabellendatei
+abgegeben. Im Folgenden werden die dort getroffenen Annahmen
+zusammengefasst.
+
+\todo{Plant ihr eine Business- oder eine Consumer-Anwendung? Begründet
+die Einordnung in 1--2 Sätzen.}
+
+\todo{Fasst die generellen Annahmen zusammen (z.\,B. Stundensätze,
+Projektlaufzeit, Teamgröße) und nennt jeweils kurz Quelle oder
+Begründung.}
+
+\todo{Fasst die Business- bzw. Consumer-spezifischen Key Figures
+zusammen (z.\,B. Größe des Zielmarkts, erwartete Konversionsrate, Preis
+pro Nutzer*in) und nennt jeweils kurz Quelle oder Begründung, zum
+Beispiel so}~\parencite{beispiel-online}.
+
+\todo{Beschreibt abschließend, welcher Zeitaufwand im Reiter
+\enquote{Costs Initial Ideation} für die Definition von Projektthema und
+Zielgruppe erfasst wurde.}
+
+\section{Beiträge}
+\label{sec:beitraege-projektthema}
+
+\cref{tab:beitraege-projektthema} listet die Beiträge der
+Gruppenmitglieder zu diesem Kapitel auf.
+
+\beitragstabelle{projektthema}{Projektthema und Zielgruppe}{
+  Projektthema (\cref{sec:thema}) & \todo{kurze Beschreibung des Arbeitsschritts} & \todo{Name} \\
+  Zielgruppe und Herausforderung (\cref{sec:zielgruppe}) & \todo{\dots} & \todo{Name} \\
+  Zusammenfassung der Annahmen (\cref{sec:annahmen-zusammenfassung}) & \todo{\dots} & \todo{Name} \\
+  Aufsetzen der LaTeX-Vorlage & Grundgerüst des Dokuments mit Claude Code erstellt, geprüft und angepasst & \todo{Name} \\
+  Korrektorat und Layout & \todo{\dots} & \todo{Name} \\
+}
+
+\paragraph{Nutzung von KI-Tools und Automatisierung}
+Das grundlegende LaTeX-Gerüst dieses Dokuments (Präambel mit den
+formalen Vorgaben, Kapitelstruktur, Tabellenvorlagen und
+Literaturverwaltung) wurde am 24.~Oktober 2026 mithilfe von Claude Code
+mit dem Modell Claude Opus 5.5 in der Effort-Stufe
+\enquote{medium} erstellt~\parencite{ki-claude}. In derselben Sitzung
+erklärte das Tool die grundlegende Nutzung von LaTeX sowie das
+Kompilieren des Dokuments in Visual Studio Code. Die erzeugte Struktur
+wurde von \todo{Name} kompiliert, mit den formalen Kriterien
+abgeglichen und angepasst. \todo{Weitere KI-Nutzung in diesem Kapitel
+ergänzen oder ausdrücklich ausschließen.}
+
+% =====================================================================
+\chapter{Zwischenpräsentation}
+\label{kap:zwischenpraesentation}
+
+\section{Termin}
+\label{sec:termin}
+
+\cref{tab:termine} dokumentiert die gewählten Termine für die
+Zwischenpräsentation. Pro Termin präsentiert höchstens ein Mitglied der
+Gruppe.
+
+\begin{table}[htbp]
+  \centering
+  \caption{Termine der Zwischenpräsentationen}
+  \label{tab:termine}
+  \begin{tabularx}{\textwidth}{@{}>{\raggedright\arraybackslash}p{0.22\textwidth} >{\raggedright\arraybackslash}p{0.26\textwidth} L@{}}
+    \toprule
+    \textbf{Datum} & \textbf{Präsentierende Person} & \textbf{Thema / Inhalt} \\
+    \midrule
+    \todo{TT.MM.JJJJ} & \todo{Name} & \todo{\dots} \\
+    \todo{TT.MM.JJJJ} & \todo{Name} & \todo{\dots} \\
+    \todo{TT.MM.JJJJ} & \todo{Name} & \todo{\dots} \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+\section{Beiträge}
+\label{sec:beitraege-termin}
+
+\cref{tab:beitraege-termin} listet die Beiträge der Gruppenmitglieder
+zu diesem Kapitel auf.
+
+\beitragstabelle{termin}{Zwischenpräsentation}{
+  Abstimmung und Eintragung der Termine & \todo{\dots} & \todo{Name} \\
+  Dokumentation im Living Document & \todo{\dots} & \todo{Name} \\
+}
+
+\paragraph{Nutzung von KI-Tools und Automatisierung}
+\todo{Beschreibung bzw. ausdrücklicher Hinweis, dass keine KI-Tools
+genutzt wurden.}
+
+% =====================================================================
+%  Weitere Aufgaben: für jede neue Aufgabe ein neues Kapitel nach dem
+%  gleichen Muster anlegen (Inhaltsabschnitte + Abschnitt "Beiträge").
+% =====================================================================
+
+\printbibliography[heading=bibintoc, title={Quellenverzeichnis}]
+
+% =====================================================================
+\appendix
+
+\chapter{Übersicht der genutzten KI-Tools und Automatisierungen}
+\label{anh:ki}
+
+\cref{tab:ki-uebersicht} fasst alle Einsätze von KI-Tools und
+Automatisierung im gesamten Dokument zusammen. Die Tools sind zusätzlich
+im Quellenverzeichnis referenziert.
+
+\begin{table}[htbp]
+  \centering
+  \caption{Eingesetzte KI-Tools und Automatisierungen}
+  \label{tab:ki-uebersicht}
+  \begin{tabularx}{\textwidth}{@{}>{\raggedright\arraybackslash}p{0.19\textwidth} >{\raggedright\arraybackslash}p{0.14\textwidth} L >{\raggedright\arraybackslash}p{0.16\textwidth}@{}}
+    \toprule
+    \textbf{Tool (Version)} & \textbf{Kapitel} & \textbf{Zweck und Umfang der Nutzung} & \textbf{Nutzer*in} \\
+    \midrule
+    Claude Code mit Claude Opus 5.5 (claude-opus-5-5, Effort medium) & Kap.~1 (gesamtes Dokument) & Aufsetzen der LaTeX-Struktur und der Kompilierumgebung, Erklärung der LaTeX-Nutzung (24.~Oktober 2026); Prüfung durch Kompilieren und Abgleich mit den formalen Kriterien & \todo{Name} \\
+    \todo{\dots} & \todo{\dots} & \todo{\dots} & \todo{\dots} \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+\end{document}

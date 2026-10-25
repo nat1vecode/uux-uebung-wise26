@@ -1,0 +1,19 @@
+[0] Config.pm:329> INFO - This is Biber 2.22
+[0] Config.pm:332> INFO - Logfile is 'main.blg'
+[33] biber-darwin:342> INFO - === Sat Oct 24, 2026, 22:10:24
+[41] Biber.pm:421> INFO - Reading 'main.bcf'
+[91] Biber.pm:1002> INFO - Found 2 citekeys in bib section 0
+[102] Biber.pm:4487> INFO - Processing section 0
+[106] Biber.pm:4680> INFO - Looking for bibtex file 'literatur.bib' for section 0
+[107] bibtex.pm:1713> INFO - LaTeX decoding ...
+[110] bibtex.pm:1519> INFO - Found BibTeX data source 'literatur.bib'
+[133] UCollate.pm:68> INFO - Overriding locale 'de-DE' defaults 'normalization = NFD' with 'normalization = prenormalized'
+[133] UCollate.pm:68> INFO - Overriding locale 'de-DE' defaults 'variable = shifted' with 'variable = non-ignorable'
+[133] Biber.pm:4307> INFO - Sorting list 'apa/apasortcite//global/global/global' of type 'entry' with template 'apa' and locale 'de-DE'
+[133] Biber.pm:4313> INFO - No sort tailoring available for locale 'de-DE'
+[137] UCollate.pm:68> INFO - Overriding locale 'de-DE' defaults 'normalization = NFD' with 'normalization = prenormalized'
+[137] UCollate.pm:68> INFO - Overriding locale 'de-DE' defaults 'variable = shifted' with 'variable = non-ignorable'
+[137] Biber.pm:4307> INFO - Sorting list 'apa/global//global/global/global' of type 'entry' with template 'apa' and locale 'de-DE'
+[137] Biber.pm:4313> INFO - No sort tailoring available for locale 'de-DE'
+[142] bbl.pm:676> INFO - Writing 'main.bbl' with encoding 'UTF-8'
+[143] bbl.pm:779> INFO - Output to main.bbl

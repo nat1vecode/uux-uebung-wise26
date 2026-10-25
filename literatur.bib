@@ -1,0 +1,91 @@
+% =====================================================================
+%  Literaturdatenbank fuer das Living Document
+%  Zitierstil: APA (biblatex-apa)
+%
+%  Zitieren im Text:
+%    \parencite{schluessel}        -> (Autor, 2026)
+%    \textcite{schluessel}         -> Autor (2026)
+%    \parencite[S.~12]{schluessel} -> (Autor, 2026, S. 12)
+%
+%  WICHTIG: Bei Internetquellen immer url UND urldate (Abrufdatum)
+%  angeben. Die unten stehenden Eintraege sind Vorlagen und muessen
+%  ersetzt oder geloescht werden.
+% =====================================================================
+
+% --------------------------- Internetquelle --------------------------
+@online{beispiel-online,
+  author    = {{Statistisches Bundesamt}},
+  title     = {Titel der Webseite oder des Beitrags},
+  year      = {2026},
+  url       = {https://www.destatis.de/},
+  urldate   = {2026-10-24}
+}
+
+% ------------------- Wissenschaftlicher Zeitschriftenartikel ---------
+@article{beispiel-artikel,
+  author  = {Nachname, Vorname and Nachname, Vorname},
+  title   = {Titel des Artikels},
+  journal = {Name der Zeitschrift},
+  volume  = {12},
+  number  = {3},
+  pages   = {101--118},
+  year    = {2024},
+  doi     = {10.0000/beispiel}
+}
+
+% ------------------------------ Buch ---------------------------------
+@book{beispiel-buch,
+  author    = {Nachname, Vorname},
+  title     = {Titel des Buches},
+  edition   = {2},
+  publisher = {Verlag},
+  location  = {Ort},
+  year      = {2023}
+}
+
+% ---------------------- Konferenzbeitrag -----------------------------
+@inproceedings{beispiel-konferenz,
+  author    = {Nachname, Vorname},
+  title     = {Titel des Beitrags},
+  booktitle = {Proceedings of the Example Conference},
+  pages     = {1--10},
+  publisher = {ACM},
+  year      = {2025},
+  doi       = {10.0000/beispiel-conf}
+}
+
+% ---------------------- KI-Tool (Pflichtreferenz) --------------------
+% Vorlage nach APA 7 fuer generative KI-Werkzeuge:
+%   Anbieter. (Jahr). Name (Version) [Grosses Sprachmodell]. URL
+% Bitte an das tatsaechlich genutzte Tool und die Version anpassen und
+% nicht genutzte Eintraege loeschen.
+@online{ki-tool,
+  author      = {{OpenAI}},
+  title       = {ChatGPT (GPT-5)},
+  titleaddon  = {Gro{\ss}es Sprachmodell},
+  year        = {2026},
+  url         = {https://chat.openai.com/},
+  urldate     = {2026-10-24}
+}
+
+@software{ki-claude,
+  author      = {{Anthropic}},
+  title       = {Claude Code mit Claude Opus 5.5},
+  version     = {claude-opus-5-5, Effort medium, Oktober 2026},
+  titleaddon  = {Large Language Model},
+  year        = {2026},
+  url         = {https://platform.claude.com/docs/en/models/opus-5-5/overview},
+  urldate     = {2026-10-24}
+}
+
+% ---------------------- Weitere Automatisierung ----------------------
+% Beispiel fuer ein genutztes Werkzeug zur Automatisierung
+% (z. B. Rechtschreibpruefung, Skripte, Tabellenkalkulation).
+@online{tool-automatisierung,
+  author      = {{LanguageTool}},
+  title       = {LanguageTool},
+  titleaddon  = {Software zur Rechtschreib- und Grammatikpr{\"u}fung},
+  year        = {2026},
+  url         = {https://languagetool.org/},
+  urldate     = {2026-10-24}
+}
