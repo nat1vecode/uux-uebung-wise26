@@ -1,0 +1,17 @@
+# LaTeX-Hilfsdateien (werden beim Kompilieren neu erzeugt)
+*.aux
+*.bbl
+*.bcf
+*.blg
+*.fdb_latexmk
+*.fls
+*.log
+*.run.xml
+*.synctex.gz
+*.toc
+*.out
+*.lof
+*.lot
+
+# macOS
+.DS_Store
