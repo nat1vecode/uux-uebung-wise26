@@ -77,10 +77,10 @@
 % Platzhalter-Markierung. Zum "Scharfschalten" der Abgabe die nächste
 % Zeile aktivieren (Kommentarzeichen entfernen) -> Platzhalter werden
 % unsichtbar, damit nichts Rotes im PDF landet.
-% \todoaus
 \newif\ifzeigetodo\zeigetodotrue
 \newcommand{\todoaus}{\zeigetodofalse}
 \newcommand{\todo}[1]{\ifzeigetodo\textcolor{red}{\textbf{[TODO:} #1\textbf{]}}\fi}
+% \todoaus
 
 % Quellenangabe unter einer Abbildung
 \newcommand{\bildquelle}[1]{\\[-0.3em]{\footnotesize Quelle: #1}}
@@ -435,8 +435,8 @@ im Quellenverzeichnis referenziert.
     \textbf{Tool (Version)} & \textbf{Kapitel} & \textbf{Zweck und Umfang der Nutzung} & \textbf{Nutzer*in} \\
     \midrule
     Claude Code mit Claude Opus 5.5 (claude-opus-5-5, Effort medium) & Kap.~1 (gesamtes Dokument) & Aufsetzen der LaTeX-Struktur und der Kompilierumgebung, Erklärung der LaTeX-Nutzung (24.~Oktober 2026); Prüfung durch Kompilieren und Abgleich mit den formalen Kriterien & Nathaniel Roumiantsev \\
-    Claude Code mit Claude Opus 5.5 (claude-opus-5-5) & Kap.~2 & Grundgerüst des Kapitels und erste Formulierungen auf Basis des Vorbereitungsdokuments, Übertragung des Interviewleitfadens nach Word (7.~November 2026); keine Interviewdaten verarbeitet; Prüfung und Überarbeitung durch die Gruppe & Johannes Rehrl \\
-    Whisper \todo{Version} & Kap.~2 & Automatische Transkription der Interviewaufnahme, anschließend manuelle Korrektur und Pseudonymisierung & Johannes Rehrl \\
+    Claude Code mit Claude Opus 5.5 (claude-opus-5-5) & Kap.~2 & Grundgerüst des Kapitels und erste Formulierungen auf Basis des Vorbereitungsdokuments (7.~November 2026); Prüfung und Überarbeitung durch die Gruppe & Johannes Rehrl \\
+    Whisper \todo{Version} & Kap.~2 & Automatische Transkription der Interviewaufnahme & Nathaniel Roumiantsev \\
     \bottomrule
   \end{tabularx}
 \end{table}
