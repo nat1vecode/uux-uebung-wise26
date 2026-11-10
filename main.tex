@@ -286,8 +286,10 @@ Einwilligungserklärung unterzeichnet und den Pre-Test-Fragebogen
 ausgefüllt.
 
 \paragraph{Datenaufbereitung}
-Die Audioaufnahme wurde mit Whisper~\parencite{tool-whisper}
-transkribiert, anschließend vollständig mit der Aufnahme abgeglichen
+Die Audioaufnahme wurde lokal mit Faster Whisper XXL~\parencite{tool-whisper}
+und dem Whisper-Modell \enquote{medium}
+transkribiert. Die Software läuft vollständig auf dem eigenen Rechner,
+sodass die Aufnahme an keinen Drittanbieter übertragen wurde. Das Transkript wurde anschließend vollständig mit der Aufnahme abgeglichen
 und korrigiert. Dabei haben wir die Person mit dem Pseudonym P01
 bezeichnet und identifizierende Angaben durch Platzhalter in eckigen
 Klammern ersetzt. Das Transkript ist mit Zeilennummern versehen, sodass
@@ -398,14 +400,15 @@ Gruppenmitglieder zu diesem Kapitel auf.
   Vorbereitung der Befragung & Forschungsfragen, Auswahlkriterien, Interviewleitfaden und Pre-Test-Fragebogen & Nathaniel Roumiantsev \\
   Testlauf & Probeinterview zur Prüfung von Verständlichkeit und Dauer & Johannes Rehrl, Nathaniel Roumiantsev \\
   Rekrutierung und Durchführung & Rekrutierung der Person, Interview und Notizen & Nathaniel Roumiantsev \\
-  Transkription & Automatische Transkription mit Whisper & Nathaniel Roumiantsev \\
+  Transkription & Automatische Transkription mit Faster Whisper XXL (lokal, Modell medium) & Nathaniel Roumiantsev \\
   Datenaufbereitung & Manuelle Korrektur, Übertragung in die Vorlage und Pseudonymisierung & Johannes Rehrl \\
   Datenanalyse (\cref{sec:analyse-ergebnisse}) & Hierarchical Task Inventory und Nutzungsziel & Johannes Rehrl \\
   Kapitel Analyse & Grundgerüst mit Claude Code erstellt, Ergebnisse und Überarbeitung & Johannes Rehrl \\
 }
 
 \paragraph{Nutzung von KI-Tools und Automatisierung}
-Die Audioaufnahme wurde mit Whisper~\parencite{tool-whisper}
+Die Audioaufnahme wurde lokal mit Faster Whisper XXL~\parencite{tool-whisper}
+und dem Whisper-Modell \enquote{medium}
 automatisch transkribiert und anschließend manuell korrigiert und
 pseudonymisiert. Das Grundgerüst dieses Kapitels (Gliederung,
 Tabellen, Platzhalter) sowie erste Formulierungen der Abschnitte zu
@@ -443,7 +446,7 @@ im Quellenverzeichnis referenziert.
     \midrule
     Claude Code mit Claude Opus 5.5 (claude-opus-5-5, Effort medium) & Kap.~1 (gesamtes Dokument) & Aufsetzen der LaTeX-Struktur und der Kompilierumgebung, Erklärung der LaTeX-Nutzung (24.~Oktober 2026); Prüfung durch Kompilieren und Abgleich mit den formalen Kriterien & Nathaniel Roumiantsev \\
     Claude Code mit Claude Opus 5.5 (claude-opus-5-5) & Kap.~2 & Grundgerüst des Kapitels und erste Formulierungen auf Basis des Vorbereitungsdokuments (7.~November 2026); Prüfung und Überarbeitung durch die Gruppe & Johannes Rehrl \\
-    Whisper \todo{Version} & Kap.~2 & Automatische Transkription der Interviewaufnahme & Nathaniel Roumiantsev \\
+    Faster Whisper XXL (Modell medium) & Kap.~2 & Lokale automatische Transkription der Interviewaufnahme, anschließend manuell korrigiert & Nathaniel Roumiantsev \\
     \bottomrule
   \end{tabularx}
 \end{table}
