@@ -1,0 +1,108 @@
+% Work Model "Geld für einen Monat mit Vault einteilen" (Soll-Zustand)
+% Erzeugt bilder/workmodel.pdf, das in main.tex per \includegraphics
+% eingebunden wird. Kompilieren (im Ordner bilder/):
+%   export PATH=~/texlive/2026/bin/universal-darwin:$PATH
+%   pdflatex workmodel.tex
+% Benötigt die Pakete pgf und standalone (in Overleaf vorhanden).
+\documentclass[border=4pt]{standalone}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage[ngerman]{babel}
+\usepackage{lmodern}
+\usepackage{tikz}
+\usetikzlibrary{positioning, calc}
+
+\definecolor{autoC}{HTML}{D6E4F5}  % von Vault automatisiert
+\definecolor{neuC}{HTML}{D9F0D9}   % neu durch Vault
+\definecolor{einfC}{HTML}{FBEFC4}  % zusammengefasst / vereinfacht
+
+\tikzset{
+  task/.style={draw, rounded corners=1pt, align=left, font=\footnotesize,
+    inner sep=3pt, fill=white, line width=0.4pt, text width=2.85cm,
+    execute at begin node={\hyphenpenalty=10000\exhyphenpenalty=50}},
+  head/.style={task, text width=2.95cm, minimum height=1.25cm},
+  auto/.style={fill=autoC},
+  neu/.style={fill=neuC},
+  einf/.style={fill=einfC},
+  proto/.style={line width=1.6pt},
+  link/.style={thin, draw=black!80},
+}
+
+% \kind{Name}{Elternknoten}{Vorgänger}{Stil}{Text}
+% Setzt eine Teilaufgabe eingerückt unter den Vorgänger und verbindet
+% sie ordnerartig mit der übergeordneten Aufgabe.
+\newcommand{\kind}[5]{%
+  \node[task, #4, anchor=north west] (#1) at ($(#3.south west |- #3.south)+(0,-2.5mm)$) {#5};%
+  \draw[link] ($(#2.south west)+(2mm,0)$) |- (#1.west);%
+}
+% Erste Teilaufgabe direkt unter der übergeordneten Aufgabe
+\newcommand{\erstes}[4]{%
+  \node[task, #3, anchor=north west] (#1) at ($(#2.south west)+(4.5mm,-2.5mm)$) {#4};%
+  \draw[link] ($(#2.south west)+(2mm,0)$) |- (#1.west);%
+}
+
+\begin{document}
+\begin{tikzpicture}
+  % ---------------- Wurzel und übergeordnete Aufgaben ----------------
+  \node[task, text width=6.6cm, align=center, font=\small\bfseries] (root) at (8.4,1.6)
+    {Geld für einen Monat mit Vault einteilen};
+
+  \foreach \i/\x in {1/0, 2/3.5, 3/7.0, 4/10.5, 5/14.0} {
+    \coordinate (c\i) at (\x,0);
+  }
+  \node[head, einf, anchor=north west] (A1) at (c1)
+    {1 Vault einrichten\\[1pt]\scriptsize(einmalig; ersetzt \glqq{}Einschätzen, wie viel Geld benötigt wird\grqq{})};
+  \node[head, anchor=north west] (A2) at (c2)
+    {2 Einnahmen erhalten\\[1pt]\scriptsize(Voraussetzung)};
+  \node[head, einf, anchor=north west] (A3) at (c3)
+    {3 Grundbedarf und Alltag decken\\[1pt]\scriptsize(fasst Grundbedarf, Gesundheit, Soziales und Spaß zusammen)};
+  \node[head, einf, anchor=north west] (A4) at (c4)
+    {4 Langfristig planen\\[1pt]\scriptsize(inkl. \glqq{}Für andere ausgeben\grqq{})};
+  \node[head, neu, anchor=north west] (A5) at (c5)
+    {5 Unplanbare Ausgaben bewältigen};
+
+  \coordinate (fork) at ($(root.south)+(0,-0.45)$);
+  \draw[link] (root.south) -- (fork);
+  \foreach \i in {1,...,5} {
+    \draw[link] (fork -| A\i.north) -- (A\i.north);
+  }
+  \draw[link] (fork -| A1.north) -- (fork -| A5.north);
+
+  % ---------------- 1 Vault einrichten ----------------
+  \erstes{B11}{A1}{proto}{1.1 Monatliche Einnahmen angeben (Betrag, Eingangstag)}
+  \kind{B12}{A1}{B11}{proto}{1.2 Fixkosten angeben (Miete, Sportabo)}
+  \kind{B13}{A1}{B12}{auto, proto}{1.3 Budgetvorschlag berechnen (Alltagsbudget und Rücklagen)}
+  \kind{B14}{A1}{B13}{proto}{1.4 Betrag und Auszahlungszyklus festlegen}
+  \kind{B15}{A1}{B14}{neu, proto}{1.5 Auszahlungsplan prüfen (Termine, Beträge, Aufteilung)}
+  \kind{B16}{A1}{B15}{neu, proto}{1.6 Vertrauensperson einladen (zweiter Schlüssel)}
+  \kind{B17}{A1}{B16}{proto}{1.7 Einrichtung bestätigen}
+
+  % ---------------- 2 Einnahmen erhalten ----------------
+  \erstes{B21}{A2}{einf}{2.1 Dauerauftrag und Lohn auf das Vault-Konto umleiten (einmalig)}
+  \kind{B22}{A2}{B21}{auto}{2.2 Eingang nach Plan auf die Töpfe aufteilen und sperren}
+
+  % ---------------- 3 Grundbedarf und Alltag ----------------
+  \erstes{B31}{A3}{auto}{3.1 Fixkosten zum Fälligkeitstag freigeben (Miete, Sportabo)}
+  \kind{B32}{A3}{B31}{auto}{3.2 Alltagsbudget nach Plan auf das Girokonto auszahlen}
+  \kind{B33}{A3}{B32}{einf}{3.3 Alltagsausgaben vom Girokonto bezahlen (z.\,B. Lebensmittel, Kleidung, Bar, kleinere Events)}
+  \kind{B34}{A3}{B33}{neu, proto}{3.4 Verfügbares Budget und nächste Auszahlung ansehen}
+
+  % ---------------- 4 Langfristig planen ----------------
+  \erstes{B41}{A4}{neu}{4.1 Sparziel anlegen (Reise, großes Event, Geschenke)}
+  \kind{B42}{A4}{B41}{auto}{4.2 Sparziel zum Zieldatum freigeben}
+
+  % ---------------- 5 Unplanbare Ausgaben ----------------
+  \erstes{B51}{A5}{neu}{5.1 Vorzeitige Freigabe beantragen (Betrag, Grund)}
+  \kind{B52}{A5}{B51}{neu}{5.2 Freigabe durch Vertrauensperson bestätigen lassen (Zwei-Schlüssel-Freischaltung)}
+
+  % ---------------- Legende ----------------
+  \begin{scope}[every node/.style={task, text width=2.6cm, align=center, font=\scriptsize}]
+    \coordinate (lg) at ($(B17.south -| A1.west)+(0,-0.6)$);
+    \node[anchor=north west]        (l1) at (lg) {Aufgabe der Nutzenden};
+    \node[anchor=north west, auto]  (l2) at ([xshift=3mm]l1.north east) {von Vault automatisiert};
+    \node[anchor=north west, neu]   (l3) at ([xshift=3mm]l2.north east) {neu durch Vault};
+    \node[anchor=north west, einf]  (l4) at ([xshift=3mm]l3.north east) {zusammengefasst / vereinfacht};
+    \node[anchor=north west, proto] (l5) at ([xshift=3mm]l4.north east) {im Prototyp abzubilden};
+  \end{scope}
+\end{tikzpicture}
+\end{document}

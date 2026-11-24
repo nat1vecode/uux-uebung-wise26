@@ -420,6 +420,231 @@ wurden dem Tool nicht zugänglich gemacht. Alle Texte wurden von
 Johannes Rehrl geprüft und überarbeitet.
 
 % =====================================================================
+\chapter{Usability- und UX-Ziele und Konzept}
+\label{kap:ziele}
+% Mindestumfang ohne Abschnitt "Beiträge": 300 Wörter
+
+Aus den Ergebnissen der Analyse in \cref{kap:analyse} leiten wir in
+diesem Kapitel die Usability- und UX-Ziele für Vault ab und legen fest,
+wie wir sie prüfen wollen. Anschließend gestalten wir das Hierarchical
+Task Inventory aus \cref{abb:hti} zu einem Work Model um, das zeigt, wie
+die Aufgabe \enquote{Geld für einen Monat einteilen} mit Vault erledigt
+wird. Die Ziele ordnen wir den vier Kategorien qualitativ oder
+quantitativ, Ease of Learning oder Ease of Use, absolut oder relativ
+sowie Performanz oder Zufriedenheit zu.
+
+\section{Übergeordnetes Usability/UX-Ziel}
+\label{sec:ziel-uebergeordnet}
+
+\begin{quote}
+  Vault soll für Studierende ohne Vorerfahrung schnell und ohne Hilfe
+  einzurichten sein.
+\end{quote}
+Das Ziel ist \textbf{qualitativ}, da es noch keinen messbaren Wert
+festlegt, und gehört zur Kategorie \textbf{Ease of Learning}, da es die
+erste Nutzung beschreibt.
+
+Drei Ergebnisse aus \cref{kap:analyse} führen zu diesem Ziel. Erstens
+brach P01 eine Budget-App nach wenigen Tagen ab, weil das Eintragen
+jeder Ausgabe zu anstrengend war (P01, Zeile~57--59). Eine Anwendung,
+deren Einstieg Aufwand verursacht, wird von der Zielgruppe also schnell
+wieder aufgegeben. Zweitens schätzte P01 die eigene Erfahrung mit
+Budgetplanung gering ein (\cref{tab:stichprobe}) und nannte dabei das
+Einschätzen, wie viel Geld in einem Zeitraum benötigt wird, als
+schwierigsten Schritt (P01, Zeile~27--31). Gerade diese Einschätzung
+verlangt aber die Einrichtung von Vault, sodass sie ohne Vorwissen
+verständlich sein muss. Drittens sah P01 keinen unmittelbaren Bedarf für
+eine Zugriffssperre (P01, Zeile~272--274). Daraus schließen wir, dass Personen, die den Nutzen noch nicht
+erlebt haben, nur dann beginnen, wenn die Hürde zum Einstieg niedrig
+ist. Da Vault einmalig eingerichtet wird und danach weitgehend
+automatisch läuft, entscheidet sich die Nutzbarkeit ganz besonders beim
+ersten Kontakt. Deshalb steht für uns Ease of Learning und nicht Ease of Use im
+Vordergrund.
+
+\section{Untergeordnete Usability/UX-Ziele}
+\label{sec:ziele-untergeordnet}
+
+\cref{tab:ux-ziele} zeigt die drei untergeordneten Ziele, die das
+übergeordnete Ziel messbar machen, mit ihren Kategorien. Ziel~Z1
+konkretisiert \enquote{schnell}, Ziel~Z2 \enquote{ohne Hilfe}, und
+Ziel~Z3 erfasst, ob die Einrichtung auch subjektiv als einfach erlebt
+wird. Die Messung von Z1 und Z2 schließt an die zuvor erwähnte Beobachtung aus der
+Analyse an, dass gewisser Aufwand zum Abbruch führt. Z3 ergänzt die Sicht der
+Testpersonen, da eine schnelle Einrichtung allein nicht immer bedeutet, dass
+sie Vertrauen in eine Anwendung fassen, die ihr Geld sperrt.
+
+\begin{table}[htbp]
+  \centering
+  \caption{Untergeordnete Usability/UX-Ziele und ihre Kategorien}
+  \label{tab:ux-ziele}
+  \begin{tabularx}{\textwidth}{@{}>{\raggedright\arraybackslash}p{0.05\textwidth}L>{\raggedright\arraybackslash}p{0.33\textwidth}@{}}
+    \toprule
+    & \textbf{Ziel} & \textbf{Kategorien} \\
+    \midrule
+    Z1 & Testpersonen ohne Vorerfahrung richten einen Budgetplan mit
+         Betrag und Auszahlungszyklus in höchstens 3~Minuten ein. &
+         quantitativ, Ease of Learning, absolut, Performanz \\
+    Z2 & Mindestens 80~\% der Testpersonen schließen die Einrichtung
+         ohne Hilfe ab. &
+         quantitativ, Ease of Learning, absolut, Performanz \\
+    Z3 & Testpersonen bewerten Vault mit einem SUS-Wert von mindestens
+         68, was dem Durchschnitts-Benchmark entspricht. &
+         quantitativ, Ease of Learning, absolut, Zufriedenheit \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+\paragraph{Messung}
+Alle drei Ziele prüfen wir in einem moderierten Usability-Test mit dem
+Prototypen. Die Testpersonen erhalten ein Szenario mit fiktiven Einnahmen
+und Fixkosten, damit sie keine sensiblen Daten angeben müssen, und
+richten damit Vault ein. Die Sitzung wird per Bildschirmaufnahme
+aufgezeichnet. Gedanken während der Einrichtung bzw. Anmerkungen zum Prozess werden nachträglich erhoben, damit die Bearbeitungszeit nicht verfälscht wird. \cref{tab:messung} fasst
+Messmethode, Kriterium und Zeitbezug zusammen. Der Wert~68 in Z3
+ist ein fester Benchmark, der dem durchschnittlichen SUS-Wert vieler
+untersuchter Anwendungen entspricht~\parencite{sauro2011sus}.
+
+\begin{table}[htbp]
+  \centering
+  \caption{Geplante Messung der untergeordneten Usability/UX-Ziele}
+  \label{tab:messung}
+  \begin{tabularx}{\textwidth}{@{}>{\raggedright\arraybackslash}p{0.05\textwidth}L>{\raggedright\arraybackslash}p{0.2\textwidth}>{\raggedright\arraybackslash}p{0.22\textwidth}@{}}
+    \toprule
+    & \textbf{Messmethode und Metrik bzw. Skala} & \textbf{Kriterium (min.\ akzeptiert)} & \textbf{Zeitbezug} \\
+    \midrule
+    Z1 & Performanz-Metrik \emph{Time on Task}: Zeit vom Öffnen der
+         Einrichtung bis zum Bestätigen des Auszahlungsplans (Task~1.5),
+         ausgewertet aus der Bildschirmaufnahme. &
+         Median aller Testpersonen $\leq$~180~s &
+         Erste Nutzung im Usability-Test des Prototyps und erneut in
+         der summativen Evaluation \\
+    Z2 & Performanz-Metrik \emph{Erfolgsquote}: Anteil der Testpersonen,
+         die die Einrichtung gemäß Work Model vollständig und passend
+         zum Szenario abschließen. Jede Hilfe der Testleitung und jeder
+         Abbruch zählt als Misserfolg. &
+         $\geq$~80~\% der Testpersonen &
+         Wie Z1, in derselben Aufgabe \\
+    Z3 & Psychometrische Skala \emph{System Usability Scale}
+         (SUS)~\parencite{brooke1996sus}: zehn Aussagen mit fünfstufiger
+         Zustimmungsskala, umgerechnet in einen Wert von 0 bis 100. &
+         Mittelwert $\geq$~68 &
+         Direkt nach den Testaufgaben, vor dem Abschlussgespräch \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+
+\section{Work Model}
+\label{sec:workmodel}
+
+\cref{abb:workmodel} zeigt das Work Model für die Aufgabe \enquote{Geld
+für einen Monat mit Vault einteilen}. Es übernimmt die Notation des
+Hierarchical Task Inventory aus \cref{abb:hti}. Farben kennzeichnen,
+welche Tasks Vault automatisiert, welche neu hinzukommen und welche
+zusammengefasst wurden. Tasks mit dicker Umrandung müssen im Prototyp
+abgebildet werden.
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=\linewidth]{workmodel}
+  \caption{Work Model für die Aufgabe \enquote{Geld für einen Monat mit
+  Vault einteilen} (Soll-Zustand mit Vault)}
+  \label{abb:workmodel}
+\end{figure}
+
+\paragraph{Konzept}
+Die Einnahmen gehen auf ein eigenes Vault-Konto. Vault teilt jeden
+Eingang nach dem eingerichteten Plan auf drei Töpfe auf (Fixkosten,
+Alltagsbudget und Rücklagen), sperrt das Geld und zahlt es zu festen
+Terminen auf das Girokonto aus. Alle Termine, Beträge und die Aufteilung
+sind jederzeit vorab einsehbar. Da Vault nur als Prototyp umgesetzt wird, ist das Vault-Konto
+fiktiv. Ein realer Betrieb würde ein Treuhandkonto bei einer Partnerbank
+und eine Erlaubnis der BaFin voraussetzen.
+
+\paragraph{Automatisierung}
+Den schwierigsten Schritt aus der Analyse, das Einschätzen, wie viel
+Geld in einem Zeitraum benötigt wird, ersetzt Vault durch einen
+berechneten Budgetvorschlag (Task~1.3). Die Testpersonen müssen den
+Betrag also nicht selbst herleiten, sondern nur prüfen und bei Bedarf
+anpassen. Das verkürzt die Einrichtung (Z1) und macht sie ohne
+Vorwissen lösbar (Z2). Nach der Einrichtung laufen die wiederkehrenden
+Tasks ohne Zutun ab: Eingänge werden aufgeteilt und gesperrt
+(Task~2.2), Miete und Sportabo zum Fälligkeitstag freigegeben
+(Task~3.1), das Alltagsbudget ausgezahlt (Task~3.2) und Sparziele zum
+Zieldatum freigegeben (Task~4.2). Der Dauerauftrag und der Lohn müssen
+dafür nur einmal auf das Vault-Konto umgeleitet werden (Task~2.1).
+
+\paragraph{Streamlining}
+P01 ordnete die Ausgaben sieben Bereichen zu. Vault fasst sie zu drei
+Töpfen zusammen, sodass bei der Einrichtung weniger Entscheidungen
+anfallen (Z1, Z2). Das Sportabo zählt zu den Fixkosten. Lebensmittel,
+Hygieneartikel, Kleidung, Treffen mit Freunden und kleinere Events
+werden wie bisher vom Girokonto aus dem Alltagsbudget bezahlt
+(Task~3.3), ohne dass einzelne Ausgaben eingetragen werden müssen, was
+P01 bei der abgebrochenen App gestört hatte. Geschenke und Geld für
+andere fallen unter die Sparziele (Task~4.1). Feinere Teilaufgaben wie
+das Planen von Rezepten sowie das Aufteilen von WG-Kosten über Splitwise
+entfallen im Work Model, da Vault sie nicht verändert.
+
+\paragraph{Neue Tasks}
+Neu ist die Prüfung des Auszahlungsplans vor dem Abschluss der
+Einrichtung (Task~1.5). Sie zeigt jeden Termin mit Betrag und Topf, damit
+die Testpersonen selbst kontrollieren können, ob der Plan stimmt, statt
+nachfragen zu müssen (Z2). Diese Transparenz soll auch das Vertrauen in
+die Sperre stärken (Z3). Ebenfalls neu ist der Umgang mit unplanbaren
+Ausgaben wie der neuen Spülmaschine aus dem Interview (Task~5). Damit
+beantworten wir die offene Frage aus \cref{kap:analyse}, wie größere
+Ausgaben möglich sein sollen, ohne dass die Budgetgrenzen beliebig
+umgangen werden können. Eine vorzeitige Freigabe gibt es nur mit
+Zwei-Schlüssel-Freischaltung, also wenn die bei der Einrichtung
+eingeladene Vertrauensperson zustimmt (Tasks~1.6 und~5.2).
+
+\section{Im Prototyp abzubildende Tasks}
+\label{sec:prototyp-tasks}
+
+Alle drei untergeordneten Ziele beziehen sich auf die Einrichtung. Der
+Prototyp muss daher die Tasks~1.1 bis~1.7 vollständig abbilden: Ohne
+die Eingaben zu Einnahmen und Fixkosten (1.1, 1.2), den Budgetvorschlag
+(1.3), die Wahl von Betrag und Zyklus (1.4) und die Prüfung des
+Auszahlungsplans (1.5) lässt sich die Zeit für Z1 nicht messen. Die
+Einladung der Vertrauensperson (1.6) und die Bestätigung (1.7) gehören zur vollständigen Einrichtung, deren Erfolgsquote Z2
+erfasst. Zusätzlich muss die Übersicht über das verfügbare Budget und
+die nächste Auszahlung (3.4) abgebildet werden. Sie ist der erste
+Bildschirm nach der Einrichtung, an dem die Testpersonen und wir
+erkennen, ob der Plan dem Szenario entspricht (Z2), und sie prägt den
+Eindruck, den die Testpersonen im SUS bewerten (Z3).
+
+Die automatisierten Tasks (2.2, 3.1, 3.2, 4.2) laufen ohne Interaktion
+im Hintergrund und können im Test nicht beobachtet werden. Sparziele
+(4.1) und vorzeitige Freigaben (5.1, 5.2) betreffen keines der
+drei Ziele und werden erst in späteren Iterationen ergänzt.
+
+\section{Beiträge}
+\label{sec:beitraege-ziele}
+
+\cref{tab:beitraege-ziele} listet die Beiträge der
+Gruppenmitglieder zu diesem Kapitel auf.
+
+\beitragstabelle{ziele}{Usability- und UX-Ziele und Konzept}{
+  Usability/UX-Ziele (\cref{sec:ziel-uebergeordnet,sec:ziele-untergeordnet}) & Formulierung und Kategorisierung des übergeordneten und der drei untergeordneten Ziele & Johannes Rehrl, Nathaniel Roumiantsev \\
+  Messung (\cref{tab:messung}) & Messmethoden, Kriterien und Zeitbezug & Nathaniel Roumiantsev \\
+  Work Model (\cref{sec:workmodel}) & Umgestaltung des HTI zum Work Model, Grafik und Begründung der Anpassungen & Nathaniel Roumiantsev \\
+  Prototyp-Tasks (\cref{sec:prototyp-tasks}) & Auswahl und Begründung der abzubildenden Tasks & Nathaniel Roumiantsev \\
+  Kosten-Nutzen-Tabelle & Reiter \enquote{Costs Usability UX Goal Setting} und \enquote{Costs Work Reengineering} & Nathaniel Roumiantsev \\
+}
+
+\paragraph{Nutzung von KI-Tools und Automatisierung}
+Am 23. und 24.~November 2026 wurde Claude Code mit dem Modell Claude
+Opus 5.5 genutzt~\parencite{ki-claude}. Als Grundlage dienten die bisherigen
+Kapitel dieses Dokuments, die von der Gruppe erarbeiteten
+Usability/UX-Ziele und eine private Vorgänger-Anwendung von Nathaniel
+Roumiantsev als Ideengeber für das Konzept. Das Tool strukturierte die Ziele, stellte
+die Messung als Tabelle dar und schlug Messmethoden und Zeitbezug vor.
+Außerdem entwarf es das Work Model als TikZ-Grafik und die Texte dieses
+Kapitels, glich sie mit den Folien der Übung ab und trug die Stunden in
+die Kosten-Nutzen-Tabelle ein. Alle Inhalte wurden von der Gruppe geprüft und überarbeitet.
+
+% =====================================================================
 %  Weitere Aufgaben: für jede neue Aufgabe ein neues Kapitel nach dem
 %  gleichen Muster anlegen (Inhaltsabschnitte + Abschnitt "Beiträge").
 % =====================================================================
@@ -447,6 +672,7 @@ im Quellenverzeichnis referenziert.
     Claude Code mit Claude Opus 5.5 (claude-opus-5-5, Effort medium) & Kap.~1 (gesamtes Dokument) & Aufsetzen der LaTeX-Struktur und der Kompilierumgebung, Erklärung der LaTeX-Nutzung (24.~Oktober 2026); Prüfung durch Kompilieren und Abgleich mit den formalen Kriterien & Nathaniel Roumiantsev \\
     Claude Code mit Claude Opus 5.5 (claude-opus-5-5) & Kap.~2 & Grundgerüst des Kapitels und erste Formulierungen auf Basis des Vorbereitungsdokuments (7.~November 2026); Prüfung und Überarbeitung durch die Gruppe & Johannes Rehrl \\
     Faster Whisper XXL (Modell medium) & Kap.~2 & Lokale automatische Transkription der Interviewaufnahme, anschließend manuell korrigiert & Nathaniel Roumiantsev \\
+    Claude Code mit Claude Opus 5.5 (claude-opus-5-5) & Kap.~3 & Entwurf der Messmethoden, des Work Models (TikZ-Grafik) und der Kapiteltexte, Eintragen der Stunden in die Kosten-Nutzen-Tabelle, Abgleich mit den Übungsfolien (23. und 24.~November 2026); Prüfung und Überarbeitung durch die Gruppe & Nathaniel Roumiantsev \\
     \bottomrule
   \end{tabularx}
 \end{table}
