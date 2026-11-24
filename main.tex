@@ -445,7 +445,7 @@ festlegt, und gehört zur Kategorie \textbf{Ease of Learning}, da es die
 erste Nutzung beschreibt.
 
 Drei Ergebnisse aus \cref{kap:analyse} führen zu diesem Ziel. Erstens
-brach P01 eine Budget-App nach wenigen Tagen ab, weil das Eintragen
+hat P01 die Nutzung einer Budget-App nach wenigen Tagen abgebrochen, weil das Eintragen
 jeder Ausgabe zu anstrengend war (P01, Zeile~57--59). Eine Anwendung,
 deren Einstieg Aufwand verursacht, wird von der Zielgruppe also schnell
 wieder aufgegeben. Zweitens schätzte P01 die eigene Erfahrung mit
@@ -456,9 +456,8 @@ verlangt aber die Einrichtung von Vault, sodass sie ohne Vorwissen
 verständlich sein muss. Drittens sah P01 keinen unmittelbaren Bedarf für
 eine Zugriffssperre (P01, Zeile~272--274). Daraus schließen wir, dass Personen, die den Nutzen noch nicht
 erlebt haben, nur dann beginnen, wenn die Hürde zum Einstieg niedrig
-ist. Da Vault einmalig eingerichtet wird und danach weitgehend
-automatisch läuft, entscheidet sich die Nutzbarkeit ganz besonders beim
-ersten Kontakt. Deshalb steht für uns Ease of Learning und nicht Ease of Use im
+ist. Dies ist eine besondere Herausforderung, da Vault einmalig eingerichtet wird und danach weitgehend
+automatisch läuft und sich die Nützlichkeit erst mit der Zeit zeigt. Weiterhin ist das Sperren von Geld ein sensibler Punkt, der viel Vertrauen erfordert. Das Einrichten der App muss also sehr einfach gestaltet sein, damit an dieser Stelle ein Absprung vermieden werden kann. Somit steht für uns Ease of Learning und nicht Ease of Use im
 Vordergrund.
 
 \section{Untergeordnete Usability/UX-Ziele}
@@ -471,7 +470,7 @@ Ziel~Z3 erfasst, ob die Einrichtung auch subjektiv als einfach erlebt
 wird. Die Messung von Z1 und Z2 schließt an die zuvor erwähnte Beobachtung aus der
 Analyse an, dass gewisser Aufwand zum Abbruch führt. Z3 ergänzt die Sicht der
 Testpersonen, da eine schnelle Einrichtung allein nicht immer bedeutet, dass
-sie Vertrauen in eine Anwendung fassen, die ihr Geld sperrt.
+sie Vertrauen in eine WebApp fassen, die ihr Geld sperrt.
 
 \begin{table}[htbp]
   \centering
@@ -495,10 +494,10 @@ sie Vertrauen in eine Anwendung fassen, die ihr Geld sperrt.
 \end{table}
 
 \paragraph{Messung}
-Alle drei Ziele prüfen wir in einem moderierten Usability-Test mit dem
+Alle drei Ziele prüfen wir mithilfe eines moderierten Usability-Tests mit einem
 Prototypen. Die Testpersonen erhalten ein Szenario mit fiktiven Einnahmen
 und Fixkosten, damit sie keine sensiblen Daten angeben müssen, und
-richten damit Vault ein. Die Sitzung wird per Bildschirmaufnahme
+richten damit Vault ein. Die Sitzung findet am Smartphone statt und wird per Bildschirmaufnahme
 aufgezeichnet. Gedanken während der Einrichtung bzw. Anmerkungen zum Prozess werden nachträglich erhoben, damit die Bearbeitungszeit nicht verfälscht wird. \cref{tab:messung} fasst
 Messmethode, Kriterium und Zeitbezug zusammen. Der Wert~68 in Z3
 ist ein fester Benchmark, der dem durchschnittlichen SUS-Wert vieler
@@ -538,11 +537,7 @@ untersuchter Anwendungen entspricht~\parencite{sauro2011sus}.
 \label{sec:workmodel}
 
 \cref{abb:workmodel} zeigt das Work Model für die Aufgabe \enquote{Geld
-für einen Monat mit Vault einteilen}. Es übernimmt die Notation des
-Hierarchical Task Inventory aus \cref{abb:hti}. Farben kennzeichnen,
-welche Tasks Vault automatisiert, welche neu hinzukommen und welche
-zusammengefasst wurden. Tasks mit dicker Umrandung müssen im Prototyp
-abgebildet werden.
+für einen Monat mit Vault einteilen}.
 
 \begin{figure}[htbp]
   \centering
@@ -553,36 +548,54 @@ abgebildet werden.
 \end{figure}
 
 \paragraph{Konzept}
-Die Einnahmen gehen auf ein eigenes Vault-Konto. Vault teilt jeden
-Eingang nach dem eingerichteten Plan auf drei Töpfe auf (Fixkosten,
-Alltagsbudget und Rücklagen), sperrt das Geld und zahlt es zu festen
-Terminen auf das Girokonto aus. Alle Termine, Beträge und die Aufteilung
+Vault verwaltet nur das Geld, das nach Abzug der Fixkosten übrig
+bleibt. Fixkosten wie Miete, Strom, Gas, Gymmitgliedschaft und Abos
+werden weiterhin direkt vom Girokonto abgebucht. Der verbleibende
+Betrag geht per Dauerauftrag auf ein eigenes Vault-Konto. Vault teilt
+jeden Eingang nach dem eingerichteten Plan auf zwei Töpfe auf
+(Alltagsbudget und Rücklagen), sperrt das Geld und zahlt es zu festen
+Terminen auf das Girokonto aus. So greift die Sperre nur dort, wo sie
+das Ausgabeverhalten beeinflusst, und gefährdet keine Pflichtzahlungen.
+Zusätzlich können Nutzende eigene Töpfe anlegen, etwa für Urlaub oder
+Hobbys. Jedem Topf wird entweder ein fester Betrag (z.\,B. 50~€) oder
+ein Prozentsatz (z.\,B. 10~\%) des frei verfügbaren Betrags zugewiesen,
+der bei jedem Eingang vorab in diesen Topf fließt. Alle Termine, Beträge und die Aufteilung
 sind jederzeit vorab einsehbar. Da Vault nur als Prototyp umgesetzt wird, ist das Vault-Konto
-fiktiv. Ein realer Betrieb würde ein Treuhandkonto bei einer Partnerbank
-und eine Erlaubnis der BaFin voraussetzen.
+fiktiv. Ein realer Betrieb würde vermutlich eine Erlaubnis der BaFin voraussetzen und Regulationen mit sich ziehen.
 
 \paragraph{Automatisierung}
 Den schwierigsten Schritt aus der Analyse, das Einschätzen, wie viel
 Geld in einem Zeitraum benötigt wird, ersetzt Vault durch einen
-berechneten Budgetvorschlag (Task~1.3). Die Testpersonen müssen den
-Betrag also nicht selbst herleiten, sondern nur prüfen und bei Bedarf
-anpassen. Das verkürzt die Einrichtung (Z1) und macht sie ohne
+berechneten Budgetvorschlag (Task~1.3): Aus den angegebenen Einnahmen
+und Fixkosten ermittelt Vault den frei verfügbaren Betrag und teilt ihn
+auf. Die Testpersonen müssen den Betrag also nicht selbst herleiten,
+sondern nur prüfen und bei Bedarf anpassen. Das verkürzt die Einrichtung (Z1) und macht sie ohne
 Vorwissen lösbar (Z2). Nach der Einrichtung laufen die wiederkehrenden
 Tasks ohne Zutun ab: Eingänge werden aufgeteilt und gesperrt
-(Task~2.2), Miete und Sportabo zum Fälligkeitstag freigegeben
-(Task~3.1), das Alltagsbudget ausgezahlt (Task~3.2) und Sparziele zum
-Zieldatum freigegeben (Task~4.2). Der Dauerauftrag und der Lohn müssen
-dafür nur einmal auf das Vault-Konto umgeleitet werden (Task~2.1).
+(Task~2.2), das Alltagsbudget ausgezahlt (Task~3.2) und Sparziele zum
+Zieldatum freigegeben (Task~4.2). Dafür muss nur einmal ein
+Dauerauftrag über den Betrag nach Fixkosten auf das Vault-Konto
+eingerichtet werden (Task~2.1). Die Fixkosten laufen wie bisher über
+das Girokonto (Task~3.1) und werden von Vault nicht verändert.
 
 \paragraph{Streamlining}
-P01 ordnete die Ausgaben sieben Bereichen zu. Vault fasst sie zu drei
-Töpfen zusammen, sodass bei der Einrichtung weniger Entscheidungen
-anfallen (Z1, Z2). Das Sportabo zählt zu den Fixkosten. Lebensmittel,
+P01 ordnete die Ausgaben sieben Bereichen zu. Die Fixkosten, zu denen
+auch das Sportabo zählt, bleiben außerhalb von Vault. Die übrigen
+Ausgaben fasst Vault standardmäßig zu zwei Töpfen zusammen, sodass bei der
+Einrichtung weniger Entscheidungen anfallen (Z1, Z2). Eigene Töpfe sind
+optional und können auch später ergänzt werden. Lebensmittel,
 Hygieneartikel, Kleidung, Treffen mit Freunden und kleinere Events
 werden wie bisher vom Girokonto aus dem Alltagsbudget bezahlt
 (Task~3.3), ohne dass einzelne Ausgaben eingetragen werden müssen, was
-P01 bei der abgebrochenen App gestört hatte. Geschenke und Geld für
-andere fallen unter die Sparziele (Task~4.1). Feinere Teilaufgaben wie
+P01 bei der abgebrochenen App gestört hatte. Größere, planbare Ausgaben
+für andere, etwa Geschenke zu Geburtstagen, lassen sich als Sparziel
+mit Zieldatum anlegen (Task~4.1), damit sie nicht das Alltagsbudget
+eines einzelnen Monats belasten. Kleinere Ausgaben für andere werden aus
+dem Alltagsbudget bezahlt. Denkbar ist in einer späteren Iteration,
+dass Nutzende wiederkehrende Anlässe wie Geburtstage einmalig
+hinterlegen und Vault das dafür zurückgelegte Geld jeweils kurz vor dem
+Termin freigibt, sodass das Geschenk rechtzeitig davon bezahlt werden
+kann (Task~4.2). Feinere Teilaufgaben wie
 das Planen von Rezepten sowie das Aufteilen von WG-Kosten über Splitwise
 entfallen im Work Model, da Vault sie nicht verändert.
 
@@ -614,8 +627,9 @@ Bildschirm nach der Einrichtung, an dem die Testpersonen und wir
 erkennen, ob der Plan dem Szenario entspricht (Z2), und sie prägt den
 Eindruck, den die Testpersonen im SUS bewerten (Z3).
 
-Die automatisierten Tasks (2.2, 3.1, 3.2, 4.2) laufen ohne Interaktion
-im Hintergrund und können im Test nicht beobachtet werden. Sparziele
+Die automatisierten Tasks (2.2, 3.2, 4.2) laufen ohne Interaktion
+im Hintergrund und können im Test nicht beobachtet werden. Das Abbuchen
+der Fixkosten (3.1) liegt außerhalb von Vault. Sparziele
 (4.1) und vorzeitige Freigaben (5.1, 5.2) betreffen keines der
 drei Ziele und werden erst in späteren Iterationen ergänzt.
 
@@ -634,15 +648,14 @@ Gruppenmitglieder zu diesem Kapitel auf.
 }
 
 \paragraph{Nutzung von KI-Tools und Automatisierung}
-Am 23. und 24.~November 2026 wurde Claude Code mit dem Modell Claude
+Am 22., 23. und 24.~November 2026 wurde Claude Code mit dem Modell Claude
 Opus 5.5 genutzt~\parencite{ki-claude}. Als Grundlage dienten die bisherigen
 Kapitel dieses Dokuments, die von der Gruppe erarbeiteten
-Usability/UX-Ziele und eine private Vorgänger-Anwendung von Nathaniel
-Roumiantsev als Ideengeber für das Konzept. Das Tool strukturierte die Ziele, stellte
+Usability/UX-Ziele, das konstruierte Work Model und die detaillierte Konzeption der WebApp die unter anderem mithilfe einer privaten Vorgänger-Anwendung von Nathaniel
+Roumiantsev als Inspiration erstellt wurde. Das Tool strukturierte die Ziele, stellte
 die Messung als Tabelle dar und schlug Messmethoden und Zeitbezug vor.
-Außerdem entwarf es das Work Model als TikZ-Grafik und die Texte dieses
-Kapitels, glich sie mit den Folien der Übung ab und trug die Stunden in
-die Kosten-Nutzen-Tabelle ein. Alle Inhalte wurden von der Gruppe geprüft und überarbeitet.
+Außerdem visualisierte es das Work Model als TikZ-Grafik und optimierte die Formulierung der Texte dieses
+Kapitels sowie die Aufbereitung als LaTeX Dokument an speziellen Stellen (z.B. Tabellen, Referenzen). Alle Inhalte wurden von der Gruppe gründlich geprüft und überarbeitet.
 
 % =====================================================================
 %  Weitere Aufgaben: für jede neue Aufgabe ein neues Kapitel nach dem
@@ -672,7 +685,7 @@ im Quellenverzeichnis referenziert.
     Claude Code mit Claude Opus 5.5 (claude-opus-5-5, Effort medium) & Kap.~1 (gesamtes Dokument) & Aufsetzen der LaTeX-Struktur und der Kompilierumgebung, Erklärung der LaTeX-Nutzung (24.~Oktober 2026); Prüfung durch Kompilieren und Abgleich mit den formalen Kriterien & Nathaniel Roumiantsev \\
     Claude Code mit Claude Opus 5.5 (claude-opus-5-5) & Kap.~2 & Grundgerüst des Kapitels und erste Formulierungen auf Basis des Vorbereitungsdokuments (7.~November 2026); Prüfung und Überarbeitung durch die Gruppe & Johannes Rehrl \\
     Faster Whisper XXL (Modell medium) & Kap.~2 & Lokale automatische Transkription der Interviewaufnahme, anschließend manuell korrigiert & Nathaniel Roumiantsev \\
-    Claude Code mit Claude Opus 5.5 (claude-opus-5-5) & Kap.~3 & Entwurf der Messmethoden, des Work Models (TikZ-Grafik) und der Kapiteltexte, Eintragen der Stunden in die Kosten-Nutzen-Tabelle, Abgleich mit den Übungsfolien (23. und 24.~November 2026); Prüfung und Überarbeitung durch die Gruppe & Nathaniel Roumiantsev \\
+    Claude Code mit Claude Opus 5.5 (claude-opus-5-5) & Kap.~3 & Strukturierung der Usability/UX-Ziele, Darstellung der Messung als Tabelle und Vorschläge zu Messmethoden und Zeitbezug, Visualisierung des Work Models als TikZ-Grafik, Optimierung der Formulierungen und der LaTeX-Aufbereitung an speziellen Stellen (z.\,B. Tabellen, Referenzen) (22., 23. und 24.~November 2026); Grundlage: bisherige Kapitel, von der Gruppe erarbeitete Ziele, Work Model und Konzeption; gründliche Prüfung und Überarbeitung durch die Gruppe & Nathaniel Roumiantsev \\
     \bottomrule
   \end{tabularx}
 \end{table}
