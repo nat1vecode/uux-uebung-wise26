@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from 'react';
 import { PlanTimeline } from '../components/PlanTimeline';
-import { Info, KeyIcon, LockIcon, MoneyInput, Row, StepLayout } from '../components/ui';
+import { Collapse, DetentSlider, Info, PencilIcon, KeyIcon, LockIcon, MoneyInput, Row, StepLayout } from '../components/ui';
 import { euro } from '../lib/money';
 import {
   buildPlan,
@@ -10,26 +10,41 @@ import {
   fmtDate,
   freeAmount,
   fmtPct,
+  hasPot,
+  maxPotPct,
+  maxRatePct,
+  MIN_BUDGET_PCT,
+  isOnTop,
+  monthDayOptions,
+  monthWhen,
+  offsetLabel,
   PART_LABEL,
   partWhen,
+  pctOf,
   PERIOD_DAYS,
-  potAmount,
   ratesFor,
-  reserveAmount,
-  scheduleFromRates,
-  scheduleSum,
-  scheduleValid,
   shareOf,
-  suggestedReserve,
   summarizeParts,
   validFixedCosts,
-  validPots,
+  withBudgetRest,
+  withDailyRest,
+  type PartKind,
   WEEKDAYS,
-  WEEKLY_PAYOUTS,
 } from '../lib/plan';
 import { contactValid, fixedCostsValid, potsValid, stepComplete } from '../lib/progress';
 import { testlog } from '../lib/testlog';
-import { defaultSchedule, newId, type Cycle, type Schedule } from '../lib/types';
+import {
+  CYCLES,
+  defaultSchedule,
+  MAX_CUSTOM_POTS,
+  newId,
+  nextPotColor,
+  PRESET_POTS,
+  type Cycle,
+  type Pot,
+  type PotKind,
+  type Schedule,
+} from '../lib/types';
 import type { ScreenProps } from './types';
 
 // ================================================================ 1.1 Einnahmen
@@ -147,7 +162,7 @@ export function StepFixed({ data, update, go }: ScreenProps) {
       <div className="card summary-card">
         <Row label="Einnahmen" value={euro(data.income ?? 0)} />
         <Row label="Fixkosten" value={`− ${euro(total)}`} />
-        <Row label="Bleibt übrig" value={euro(free)} strong />
+        <Row label="Bleibt übrig" value={<span className="payout">{euro(free)}</span>} strong />
       </div>
 
       <Info title="Was zählt zu Fixkosten?">
@@ -160,28 +175,29 @@ export function StepFixed({ data, update, go }: ScreenProps) {
 
 // ================================================================ 1.3 Budgetvorschlag
 
-const RESERVE_PERCENTS = [0, 5, 10, 15, 20];
+const POT_INFO: Record<PotKind, string> = {
+  budget: 'Für Einkäufe, Ausgehen, Kleidung. Wird dir in Raten ausgezahlt.',
+  reserve: 'Für Unerwartetes, z. B. eine kaputte Waschmaschine. Gesperrt. Freigabe nur, wenn deine Vertrauensperson zustimmt.',
+  custom: 'Eigener Topf. Gesperrt, Freigabe mit Vertrauensperson.',
+};
+const isPresetSplit = (pots: Pot[]) =>
+  pots.length === PRESET_POTS.length && PRESET_POTS.every((p) => pots.some((q) => q.kind === p.kind && q.pct === p.pct));
 
 export function StepSplit({ data, update, go }: ScreenProps) {
-  const [editing, setEditing] = useState(data.reserveTouched || data.customPots.length > 0);
+  const pots = data.pots;
+  const [editing, setEditing] = useState(() => !isPresetSplit(pots));
   const free = freeAmount(data);
-  const reserve = reserveAmount(data);
-  const budget = dailyBudget(data);
-  const pots = data.customPots;
   const valid = stepComplete(3, data);
 
-  const setReserve = (cents: number | null) => update({ reserve: cents, reserveTouched: true });
-  const addPot = () =>
-    update({ customPots: [...pots, { id: newId(), name: '', mode: 'betrag', value: null }] });
-  const changePot = (id: string, patch: Partial<(typeof pots)[number]>) =>
-    update({ customPots: pots.map((p) => (p.id === id ? { ...p, ...patch } : p)) });
-  const removePot = (id: string) => update({ customPots: pots.filter((p) => p.id !== id) });
+  // Jede Änderung gleicht das Alltagsbudget aus – die Summe ist immer 100 %.
+  const setPots = (next: Pot[]) => update({ pots: withBudgetRest(next) });
+  const changePot = (id: string, patch: Partial<Pot>) => setPots(pots.map((p) => (p.id === id ? { ...p, ...patch } : p)));
+  const removePot = (id: string) => setPots(pots.filter((p) => p.id !== id));
+  const addPot = (pot: Pot) => setPots([...pots, { ...pot, pct: Math.min(pot.pct, maxPotPct(pots, pot.id)) }]);
+  const customCount = pots.filter((p) => p.kind === 'custom').length;
+  const missingPresets = PRESET_POTS.filter((preset) => preset.kind !== 'budget' && !hasPot(data, preset.kind));
 
-  let hint: string | undefined;
-  if (!potsValid(data)) hint = 'Bitte bei jedem eigenen Topf Name und Betrag ausfüllen oder ihn löschen.';
-  else if (budget <= 0) hint = 'Für dein Alltagsbudget bleibt nichts übrig. Bitte Rücklagen oder Töpfe verringern.';
-
-  const share = (cents: number) => (free > 0 ? `${Math.max(0, (cents / free) * 100)}%` : '0%');
+  const hint = potsValid(data) ? undefined : 'Bitte gib jedem eigenen Topf einen Namen oder entferne ihn.';
 
   return (
     <StepLayout
@@ -189,164 +205,202 @@ export function StepSplit({ data, update, go }: ScreenProps) {
       title="Unser Vorschlag für deine Aufteilung"
       lead={
         <>
-          Nach deinen Fixkosten bleiben dir <strong>{euro(free)}</strong> pro Monat. Diesen Betrag verwaltet Vault.
+          Nach deinen Fixkosten bleiben dir <strong>{euro(free)}</strong> pro Monat. Diesen Betrag verwaltet Vault und
+          verteilt ihn in Prozent auf deine Töpfe.
         </>
       }
       onBack={() => go('/einrichtung/2')}
       primary={{ label: editing ? 'Weiter' : 'Vorschlag übernehmen', onClick: () => go('/einrichtung/4'), disabled: !valid }}
-      secondary={editing ? undefined : { label: 'Selbst anpassen', onClick: () => setEditing(true) }}
       hint={hint}
     >
       <div className="split-bar" aria-hidden="true">
-        <div className="seg seg-budget" style={{ width: share(Math.max(budget, 0)) }} />
-        <div className="seg seg-reserve" style={{ width: share(reserve) }} />
-        {validPots(data).map((p) => (
-          <div key={p.id} className="seg seg-custom" style={{ width: share(potAmount(p, free)) }} />
+        {pots.filter((p) => p.pct > 0).map((p) => (
+          <div key={p.id} className="seg" style={{ width: `${Math.max(0, p.pct)}%`, background: p.color }} />
         ))}
       </div>
 
       <div className="card">
-        <div className="pot">
-          <span className="pot-dot pot-budget" />
-          <div className="pot-text">
-            <strong>Alltagsbudget</strong>
-            <span>Für Einkäufe, Ausgehen, Kleidung. Wird dir in Raten ausgezahlt.</span>
-          </div>
-          <span className="pot-amount">{euro(budget)}</span>
+        <div className="card-head">
+          <h2>Deine Töpfe pro Monat</h2>
+          <AdjustButton
+            open={editing}
+            controls="split-edit"
+            ariaLabel="Aufteilung anpassen"
+            onClick={() => setEditing((e) => !e)}
+          />
         </div>
-        <div className="pot">
-          <span className="pot-dot pot-reserve" />
-          <div className="pot-text">
-            <strong>Rücklagen</strong>
-            <span>Für Unerwartetes, z. B. eine kaputte Waschmaschine. Gesperrt. Freigabe nur, wenn deine Vertrauensperson zustimmt.</span>
-          </div>
-          <span className="pot-amount">{euro(reserve)}</span>
-        </div>
-        {validPots(data).map((p) => (
-          <div className="pot" key={p.id}>
-            <span className="pot-dot pot-custom" />
-            <div className="pot-text">
-              <strong>{p.name}</strong>
-              <span>Eigener Topf{p.mode === 'prozent' ? ` (${p.value} %)` : ''}. Gesperrt, Freigabe mit Vertrauensperson.</span>
-            </div>
-            <span className="pot-amount">{euro(potAmount(p, free))}</span>
-          </div>
-        ))}
-      </div>
 
-      {editing && (
-        <div className="card edit-card">
-          <h2>Rücklagen pro Monat</h2>
-          <div className="chips">
-            {RESERVE_PERCENTS.map((pct) => {
-              const cents = Math.round((free * pct) / 100 / 100) * 100;
-              return (
-                <button key={pct} className={`chip ${reserve === cents ? 'chip-active' : ''}`} onClick={() => setReserve(cents)}>
-                  {pct} %
-                </button>
-              );
-            })}
-          </div>
-          <MoneyInput id="reserve" label="Betrag" value={reserve} onChange={setReserve} />
-          <p className="help-text">Vorschlag: {euro(suggestedReserve(free))} (etwa 10 %).</p>
-
-          <h2>Eigene Töpfe (optional)</h2>
-          <p className="help-text">Zum Beispiel für Urlaub oder ein Hobby. Fließt jeden Monat vorab in den Topf.</p>
-          {pots.map((p) => (
-            <div className="pot-edit" key={p.id}>
-              <div className="list-row">
-                <input
-                  className="text-input"
-                  type="text"
-                  placeholder="Name, z. B. Urlaub"
-                  aria-label="Name des Topfs"
-                  value={p.name}
-                  onChange={(e) => changePot(p.id, { name: e.target.value })}
-                />
-                <button className="icon-btn icon-btn-small" onClick={() => removePot(p.id)} aria-label="Topf entfernen">
-                  ×
-                </button>
-              </div>
-              <div className="list-row">
-                <div className="segmented" role="radiogroup" aria-label="Art des Betrags">
-                  <button
-                    role="radio"
-                    aria-checked={p.mode === 'betrag'}
-                    className={p.mode === 'betrag' ? 'active' : ''}
-                    onClick={() => changePot(p.id, { mode: 'betrag', value: null })}
-                  >
-                    Fester Betrag
-                  </button>
-                  <button
-                    role="radio"
-                    aria-checked={p.mode === 'prozent'}
-                    className={p.mode === 'prozent' ? 'active' : ''}
-                    onClick={() => changePot(p.id, { mode: 'prozent', value: null })}
-                  >
-                    Prozent
-                  </button>
+        <div id="split-edit">
+          <Collapse open={!editing}>
+            {pots.map((p) => (
+              <div className="pot" key={p.id}>
+                <span className="pot-dot" style={{ background: p.color }} />
+                <div className="pot-text">
+                  <strong>{p.name}</strong>
+                  <span>{POT_INFO[p.kind]}</span>
                 </div>
-                {p.mode === 'betrag' ? (
-                  <MoneyInput compact value={p.value} onChange={(value) => changePot(p.id, { value })} />
-                ) : (
-                  <div className="money-input percent-input">
-                    <input
-                      type="text"
-                      inputMode="numeric"
-                      placeholder="10"
-                      aria-label="Prozent"
-                      value={p.value ?? ''}
-                      onChange={(e) => {
-                        const n = parseInt(e.target.value.replace(/\D/g, ''), 10);
-                        changePot(p.id, { value: Number.isNaN(n) ? null : n });
-                      }}
-                    />
-                    <span className="suffix">%</span>
-                  </div>
-                )}
+                <span className="pot-amount">
+                  {fmtPct(p.pct)}
+                  <small className={p.kind === 'budget' ? 'payout' : ''}>{euro(pctOf(free, p.pct))}</small>
+                </span>
               </div>
+            ))}
+          </Collapse>
+          <Collapse open={editing}>
+            {pots.map((p) => (
+              <PotEditor
+                key={p.id}
+                pot={p}
+                free={free}
+                max={maxPotPct(pots, p.id)}
+                onChange={(patch) => changePot(p.id, patch)}
+                onRemove={() => removePot(p.id)}
+              />
+            ))}
+            <div className="pot-actions">
+              {missingPresets.map((preset) => (
+                <button key={preset.kind} className="btn btn-outline" onClick={() => addPot(preset)}>
+                  + {preset.name} wieder hinzufügen
+                </button>
+              ))}
+              {customCount < MAX_CUSTOM_POTS ? (
+                <button
+                  className="btn btn-outline"
+                  onClick={() => addPot({ id: newId(), kind: 'custom', name: '', pct: 0, color: nextPotColor(pots) })}
+                >
+                  + Eigenen Topf anlegen
+                </button>
+              ) : (
+                <p className="help-text">Du hast die höchste Anzahl von {MAX_CUSTOM_POTS} eigenen Töpfen erreicht.</p>
+              )}
             </div>
-          ))}
-          <button className="btn btn-outline" onClick={addPot}>
-            + Eigenen Topf anlegen
-          </button>
+          </Collapse>
         </div>
-      )}
+      </div>
 
       <Info title="Wie kommt der Vorschlag zustande?">
         Vault nimmt deine Einnahmen ({euro(data.income ?? 0)}), zieht deine Fixkosten ({euro(fixedTotal(data))}) ab und
-        legt etwa 10 % des Rests als Rücklage zurück. Der Rest ist dein Alltagsbudget. Du kannst alles anpassen.
+        legt 10 % des Rests als Rücklage zurück. Der Rest ist dein Alltagsbudget. Gibst du Rücklagen oder eigenen Töpfen
+        mehr, bleibt weniger im Alltagsbudget, und umgekehrt. Mindestens {MIN_BUDGET_PCT} % bleiben immer im Alltagsbudget.
       </Info>
     </StepLayout>
   );
 }
 
+/**
+ * Ein Topf im Bearbeiten-Modus. Rücklagen und eigene Töpfe: Regler in 1-%-Schritten mit Rastung bei 10 % (bis zum
+ * Anteil, den das Alltagsbudget hergibt) und Entfernen. Alltagsbudget: nur Anzeige, es bekommt den Rest.
+ */
+function PotEditor({
+  pot,
+  free,
+  max,
+  onChange,
+  onRemove,
+}: {
+  pot: Pot;
+  free: number;
+  max: number;
+  onChange: (patch: Partial<Pot>) => void;
+  onRemove: () => void;
+}) {
+  const label = pot.name.trim() || 'Eigener Topf';
+  const isBudget = pot.kind === 'budget';
+  return (
+    <div className="pot-editor">
+      <div className="pot-editor-head">
+        <span className="pot-dot" style={{ background: pot.color }} />
+        {pot.kind === 'custom' ? (
+          <input
+            className="text-input"
+            type="text"
+            placeholder="Name, z. B. Urlaub"
+            aria-label="Name des Topfs"
+            value={pot.name}
+            onChange={(e) => onChange({ name: e.target.value })}
+          />
+        ) : (
+          <strong className="pot-editor-name">{pot.name}</strong>
+        )}
+        <span className="pot-editor-pct">{fmtPct(pot.pct)}</span>
+        {isBudget ? (
+          <span className="pot-editor-rest">Rest</span>
+        ) : (
+          <button className="icon-btn icon-btn-small" onClick={onRemove} aria-label={`${label} entfernen`}>
+            ×
+          </button>
+        )}
+      </div>
+      {/* Skala bleibt 0–100 %, damit alle Regler vergleichbar sind; über den freien Anteil hinaus geht es nicht. */}
+      <DetentSlider
+        value={pot.pct}
+        color={pot.color}
+        max={isBudget ? 100 : max}
+        label={`Anteil ${label}, höchstens ${max} Prozent`}
+        onChange={isBudget ? undefined : (pct) => onChange({ pct })}
+      />
+      <div className="pot-editor-foot">
+        <span>{isBudget ? 'automatisch · wird dir ausgezahlt' : 'gesperrt'}</span>
+        <span>
+          = <span className={isBudget ? 'payout' : 'pot-editor-amount'}>{euro(pctOf(free, pot.pct))}</span> pro Monat
+        </span>
+      </div>
+    </div>
+  );
+}
+
 // ================================================================ 1.4 Betrag und Zyklus
 
-const CYCLES: Cycle[] = ['dynamisch', 'taeglich', 'woechentlich', 'monatlich'];
-const PER_LABEL: Record<Exclude<Cycle, 'dynamisch'>, string> = {
-  taeglich: 'pro Tag',
-  woechentlich: 'pro Woche',
-  monatlich: 'pro Monat',
-};
 const SHARE_KEYS = [
-  { key: 'dailyPct', kind: 'tag', label: 'Täglich', per: 'pro Tag', count: PERIOD_DAYS },
-  { key: 'weeklyPct', kind: 'woche', label: 'Wöchentlich', per: 'pro Woche', count: WEEKLY_PAYOUTS },
-  { key: 'monthlyPct', kind: 'monat', label: 'Monatlich', per: 'im Monat', count: 1 },
+  { key: 'dailyPct', kind: 'tag' },
+  { key: 'weeklyPct', kind: 'woche' },
+  { key: 'monthlyPct', kind: 'monat' },
 ] as const;
+
+/** "Anpassen" mit Stift-Icon oben rechts an einer Karte; klappt den Bearbeitungsbereich auf und zu. */
+function AdjustButton({
+  open,
+  controls,
+  ariaLabel,
+  onClick,
+  className = '',
+}: {
+  open: boolean;
+  controls: string;
+  ariaLabel: string;
+  onClick: () => void;
+  className?: string;
+}) {
+  return (
+    <button
+      className={`adjust-btn ${className} ${open ? 'active' : ''}`}
+      aria-expanded={open}
+      aria-controls={controls}
+      aria-label={ariaLabel}
+      onClick={onClick}
+    >
+      <PencilIcon />
+      Anpassen
+    </button>
+  );
+}
 
 export function StepCycle({ data, update, go }: ScreenProps) {
   const budget = dailyBudget(data);
   const s = data.schedule;
-  const setSchedule = (patch: Partial<Schedule>) => update({ schedule: { ...s, ...patch }, planChecked: false });
+  const [editing, setEditing] = useState<Cycle | null>(null);
+  // Die Tagesrate gleicht aus – die Anteile ergeben immer 100 %.
+  const setSchedule = (patch: Partial<Schedule>) =>
+    update({ schedule: withDailyRest({ ...s, ...patch }), planChecked: false });
 
-  let hint: string | undefined;
-  if (data.cycle === 'dynamisch' && !scheduleValid(s)) {
-    hint =
-      s.mode === 'betrag'
-        ? 'Tages- und Wochenraten sind zusammen höher als dein Alltagsbudget.'
-        : `Die Anteile ergeben ${fmtPct(scheduleSum(s))}, nicht 100 %.`;
-  }
+  const select = (cycle: Cycle) => {
+    if (data.cycle !== cycle) update({ cycle, planChecked: false });
+    setEditing((e) => (e === cycle ? e : null));
+  };
+  const toggleEdit = (cycle: Cycle) => {
+    if (data.cycle !== cycle) update({ cycle, planChecked: false });
+    setEditing((e) => (e === cycle ? null : cycle));
+  };
 
   return (
     <StepLayout
@@ -354,8 +408,8 @@ export function StepCycle({ data, update, go }: ScreenProps) {
       title="Wie möchtest du dein Geld bekommen?"
       lead={
         <>
-          Dein Alltagsbudget von <strong>{euro(budget)}</strong> wird gesperrt und ab jedem Eingang über {PERIOD_DAYS}{' '}
-          Tage auf dein Girokonto ausgezahlt.{' '}
+          Dein Alltagsbudget von <strong className="payout">{euro(budget)}</strong> wird gesperrt und ab jedem Eingang über{' '}
+          {PERIOD_DAYS} Tage auf dein Girokonto ausgezahlt.{' '}
           <button className="btn-inline" onClick={() => go('/einrichtung/3')}>
             Betrag ändern
           </button>
@@ -363,212 +417,209 @@ export function StepCycle({ data, update, go }: ScreenProps) {
       }
       onBack={() => go('/einrichtung/3')}
       primary={{ label: 'Weiter', onClick: () => go('/einrichtung/5'), disabled: !stepComplete(4, data) }}
-      hint={hint}
     >
       <div className="options" role="radiogroup" aria-label="Auszahlungsplan">
         {CYCLES.map((cycle) => {
           const preview = { ...data, cycle };
           const parts = summarizeParts(buildPlan(preview, cycle).payouts);
           const selected = data.cycle === cycle;
+          const editable = cycle !== 'taeglich';
+          const open = selected && editing === cycle;
           return (
-            <button
-              key={cycle}
-              role="radio"
-              aria-checked={selected}
-              className={`option ${selected ? 'option-selected' : ''}`}
-              onClick={() => update({ cycle, planChecked: false })}
-            >
-              <span className="radio" aria-hidden="true" />
-              <span className="option-text">
-                <strong>
-                  {CYCLE_LABEL[cycle]}
-                  {cycle === 'dynamisch' && <span className="badge">Empfohlen</span>}
-                </strong>
-                {cycle === 'dynamisch' ? (
-                  parts.map((p) => (
-                    <span key={p.kind}>
-                      {p.min === p.max ? '' : 'ca. '}
-                      {euro(p.max)} {partWhen(p.kind, preview)}
-                      {p.kind === 'woche' ? ` (${p.count}×)` : ''}
+            <div key={cycle} className={`option-card ${selected ? 'option-selected' : ''} ${editable ? 'has-edit' : ''}`}>
+              <button role="radio" aria-checked={selected} className="option" onClick={() => select(cycle)}>
+                <span className="radio" aria-hidden="true" />
+                <span className="option-text">
+                  <strong>
+                    {CYCLE_LABEL[cycle]}
+                    {cycle === 'dynamisch' && <span className="badge">Empfohlen</span>}
+                  </strong>
+                  {parts.map((p) => (
+                    <span key={p.kind} className="option-line">
+                      <span className="payout">
+                        {isOnTop(p.kind, cycle) ? '+ ' : ''}
+                        {p.min === p.max ? '' : 'ca. '}
+                        {euro(p.max)}
+                      </span>{' '}
+                      {isOnTop(p.kind, cycle) && <strong className="on-top">zusätzlich </strong>}
+                      {partWhen(p.kind, preview)}
                     </span>
-                  ))
-                ) : (
-                  <span>
-                    {parts[0] ? partWhen(parts[0].kind, preview) : ''}
-                    {parts[0] && parts[0].count > 1 ? `, ${parts[0].count}-mal` : ''}
-                  </span>
-                )}
-              </span>
-              {cycle !== 'dynamisch' && parts[0] && (
-                <span className="option-amount">
-                  {parts[0].min === parts[0].max ? '' : 'ca. '}
-                  {euro(parts[0].max)}
-                  <small>{PER_LABEL[cycle]}</small>
+                  ))}
                 </span>
+              </button>
+              {editable && (
+                <AdjustButton
+                  className="option-edit"
+                  open={open}
+                  controls={`edit-${cycle}`}
+                  ariaLabel={`${CYCLE_LABEL[cycle]}en Plan anpassen`}
+                  onClick={() => toggleEdit(cycle)}
+                />
               )}
-            </button>
+              {editable && (
+                <Collapse open={open} id={`edit-${cycle}`}>
+                  <div className="option-editor">
+                    {cycle === 'dynamisch' ? (
+                      <ShareEditor budget={budget} incomeDay={data.incomeDay} schedule={s} setSchedule={setSchedule} />
+                    ) : (
+                      <WeekdayField schedule={s} setSchedule={setSchedule} label="Auszahlung jeden" />
+                    )}
+                  </div>
+                </Collapse>
+              )}
+            </div>
           );
         })}
       </div>
 
-      {(data.cycle === 'dynamisch' || data.cycle === 'woechentlich') && (
-        <details className="card adjust-card">
-          <summary>
-            <h2 className="inline-h2">{data.cycle === 'dynamisch' ? 'Raten und Tage anpassen' : 'Tag anpassen'}</h2>
-          </summary>
-          <div className="adjust-body">
-            {data.cycle === 'dynamisch' && <RateEditor budget={budget} schedule={s} setSchedule={setSchedule} />}
-            <div className="field">
-              <label htmlFor="weekday">Wochenrate am</label>
-              <select id="weekday" value={s.weekday} onChange={(e) => setSchedule({ weekday: Number(e.target.value) })}>
-                {[1, 2, 3, 4, 5, 6, 0].map((d) => (
-                  <option key={d} value={d}>
-                    {WEEKDAYS[d]}
-                  </option>
-                ))}
-              </select>
-            </div>
-            {data.cycle === 'dynamisch' && (
-              <>
-                <div className="field">
-                  <label htmlFor="monthDay">Monatsrate am</label>
-                  <select id="monthDay" value={s.monthDay} onChange={(e) => setSchedule({ monthDay: Number(e.target.value) })}>
-                    {Array.from({ length: 28 }, (_, i) => i + 1).map((d) => (
-                      <option key={d} value={d}>
-                        {d}. des Monats
-                      </option>
-                    ))}
-                  </select>
-                </div>
-                <button className="btn btn-link" onClick={() => setSchedule({ ...defaultSchedule, mode: s.mode })}>
-                  Auf Empfehlung zurücksetzen
-                </button>
-              </>
-            )}
-          </div>
-        </details>
-      )}
-
       <Info title="Was bedeutet dynamisch?">
-        Du bekommst jeden Tag einen kleinen Betrag für den Alltag, einmal pro Woche etwas mehr, z. B. für den Wocheneinkauf
-        oder das Wochenende, und Mitte des Monats einen größeren Betrag für größere Ausgaben. So hast du immer etwas, aber
-        nie alles auf einmal. Jeder Eingang wird ab seinem Eingangstag auf {PERIOD_DAYS} Tage verteilt.
+        Du bekommst jeden Tag einen kleinen Betrag für den Alltag. <strong>Zusätzlich</strong> dazu gibt es einmal pro Woche
+        etwas mehr, z. B. für den Wocheneinkauf oder das Wochenende, und {monthWhen(data.incomeDay, s.monthOffset)} einen größeren
+        Betrag für größere Ausgaben. Die Tagesrate läuft dabei immer weiter. So hast du immer etwas, aber nie alles auf einmal. Jeder Eingang
+        wird ab seinem Eingangstag auf {PERIOD_DAYS} Tage verteilt.
       </Info>
     </StepLayout>
   );
 }
 
+function WeekdayField({
+  schedule: s,
+  setSchedule,
+  label,
+}: {
+  schedule: Schedule;
+  setSchedule: (patch: Partial<Schedule>) => void;
+  label: string;
+}) {
+  return (
+    <div className="field field-inline">
+      <label htmlFor="weekday">{label}</label>
+      <select id="weekday" value={s.weekday} onChange={(e) => setSchedule({ weekday: Number(e.target.value) })}>
+        {[1, 2, 3, 4, 5, 6, 0].map((d) => (
+          <option key={d} value={d}>
+            {WEEKDAYS[d]}
+          </option>
+        ))}
+      </select>
+    </div>
+  );
+}
+
+/** Reglerfarben je Rate (wie die Raten-Etiketten) */
+const RATE_COLOR: Record<PartKind, string> = { tag: '#22a874', woche: '#3d86f0', monat: '#e8702a' };
+
 /**
- * Raten des dynamischen Plans anpassen – wahlweise als feste Beträge (Tages- und Wochenrate,
- * Rest am Monatstag) oder als Prozent. Angezeigt wird immer die einzelne Rate.
+ * Anteile des dynamischen Plans per Regler (1-%-Schritte, Rastung bei 10 %). Wochen- und Monatsrate sind frei
+ * einstellbar, die Tagesrate bekommt den Rest (mind. 5 %) – die Summe ist so immer 100 %.
+ * Zu jedem Anteil steht, was er als Auszahlung in Euro bedeutet.
  */
-function RateEditor({
+function ShareEditor({
   budget,
+  incomeDay,
   schedule: s,
   setSchedule,
 }: {
   budget: number;
+  incomeDay: number | null;
   schedule: Schedule;
   setSchedule: (patch: Partial<Schedule>) => void;
 }) {
   const rates = ratesFor(budget, s);
-  const monthRest = budget - rates.tag * PERIOD_DAYS - rates.woche * WEEKLY_PAYOUTS;
-  const sum = scheduleSum(s);
-  const sumOk = Math.abs(sum - 100) < 0.01;
 
   return (
-    <div className="rate-editor">
-      <div className="segmented" role="radiogroup" aria-label="Eingabe als">
-        <button
-          role="radio"
-          aria-checked={s.mode === 'betrag'}
-          className={s.mode === 'betrag' ? 'active' : ''}
-          onClick={() => setSchedule({ mode: 'betrag' })}
-        >
-          Feste Beträge
-        </button>
-        <button
-          role="radio"
-          aria-checked={s.mode === 'prozent'}
-          className={s.mode === 'prozent' ? 'active' : ''}
-          onClick={() => setSchedule({ mode: 'prozent' })}
-        >
-          Prozent
-        </button>
-      </div>
+    <div className="share-editor">
+      <p className="help-text">
+        Lege fest, welcher Anteil deines Alltagsbudgets als Wochen- und Monatsrate kommt. Beide bekommst du{' '}
+        <strong>zusätzlich</strong> zur Tagesrate. Die Tagesrate bekommt automatisch den Rest.
+      </p>
 
-      {s.mode === 'betrag' ? (
-        <>
-          <div className="rate-row">
-            <label htmlFor="rateDay">
-              <strong>Pro Tag</strong>
-              <span>{PERIOD_DAYS}-mal</span>
-            </label>
-            <MoneyInput
-              id="rateDay"
-              compact
-              value={rates.tag}
-              onChange={(c) => setSchedule(scheduleFromRates(budget, s, c ?? 0, rates.woche))}
-            />
-          </div>
-          <div className="rate-row">
-            <label htmlFor="rateWeek">
-              <strong>Pro Woche</strong>
-              <span>{WEEKLY_PAYOUTS}-mal</span>
-            </label>
-            <MoneyInput
-              id="rateWeek"
-              compact
-              value={rates.woche}
-              onChange={(c) => setSchedule(scheduleFromRates(budget, s, rates.tag, c ?? 0))}
-            />
-          </div>
-          <div className="rate-row rate-rest">
-            <span className="rate-label">
-              <strong>Am {s.monthDay}. des Monats</strong>
-              <span>der Rest, einmal</span>
-            </span>
-            <span className={`rate-value ${monthRest < 0 ? 'danger' : ''}`}>{euro(monthRest)}</span>
-          </div>
-        </>
-      ) : (
-        <>
-          {SHARE_KEYS.map(({ key, kind, label, per }) => (
-            <div className="stepper-row" key={key}>
-              <span className="stepper-label">{label}</span>
-              <button
-                className="icon-btn icon-btn-small stepper-btn"
-                aria-label={`${label} verringern`}
-                disabled={s[key] <= 0}
-                onClick={() => setSchedule({ [key]: Math.max(0, s[key] - 5) })}
-              >
-                −
-              </button>
-              <span className="stepper-value">{fmtPct(s[key])}</span>
-              <button
-                className="icon-btn icon-btn-small stepper-btn"
-                aria-label={`${label} erhöhen`}
-                disabled={s[key] >= 100}
-                onClick={() => setSchedule({ [key]: Math.min(100, s[key] + 5) })}
-              >
-                +
-              </button>
-              <span className="stepper-amount">
-                {euro(rates[kind])}
-                <small>{per}</small>
+      {SHARE_KEYS.map(({ key, kind }) => {
+        const pct = s[key];
+        const total = Math.round((budget * pct) / 100);
+        const none = pct < 0.05;
+        const isDaily = kind === 'tag';
+        const onTop = !isDaily;
+        const max = isDaily ? 100 : maxRatePct(s, key);
+        return (
+          <div className="share-row" key={key}>
+            <div className="share-head">
+              <span className={`part-tag part-${kind}`}>
+                {onTop ? '+ ' : ''}
+                {PART_LABEL[kind]}
+              </span>
+              <span className="share-pct">
+                <span className="pot-editor-pct">{fmtPct(pct)}</span>
+                {isDaily && <span className="pot-editor-rest">Rest</span>}
               </span>
             </div>
-          ))}
-          <div className={`stepper-sum ${sumOk ? 'ok' : 'fail'}`}>
-            Summe: {fmtPct(sum)} {sumOk ? '✓' : '(muss 100 % ergeben)'}
+
+            <DetentSlider
+              value={pct}
+              color={RATE_COLOR[kind]}
+              max={max}
+              label={`Anteil ${PART_LABEL[kind]}, höchstens ${max} Prozent`}
+              onChange={isDaily ? undefined : (v) => setSchedule({ [key]: v })}
+            />
+
+            {none ? (
+              <div className="share-result muted">Keine {PART_LABEL[kind]}.</div>
+            ) : (
+              <div className="share-result">
+                <span>
+                  = <span className="payout">{onTop ? '+ ' : ''}{euro(rates[kind])}</span>{' '}
+                  {onTop && <strong className="on-top">zusätzlich </strong>}
+                  {kind === 'tag'
+                    ? 'jeden Tag'
+                    : kind === 'woche'
+                      ? `jeden ${WEEKDAYS[s.weekday]}`
+                      : monthWhen(incomeDay, s.monthOffset)}
+                </span>
+                {kind !== 'monat' && (
+                  <span className="share-total">
+                    insgesamt im Monat: <span className="payout">{euro(total)}</span>
+                  </span>
+                )}
+              </div>
+            )}
+
+            {!none && kind === 'woche' && <WeekdayField schedule={s} setSchedule={setSchedule} label="Wochenrate am" />}
+            {!none && kind === 'monat' && (
+              <div className="field field-inline">
+                <label htmlFor="monthOffset">Monatsrate am</label>
+                <select
+                  id="monthOffset"
+                  value={s.monthOffset}
+                  onChange={(e) => setSchedule({ monthOffset: Number(e.target.value) })}
+                >
+                  {monthDayOptions(incomeDay).map(({ offset, day }) => (
+                    <option key={offset} value={offset}>
+                      am {day}.
+                    </option>
+                  ))}
+                </select>
+              </div>
+            )}
+            {!none && kind === 'monat' && (
+              <p className="help-text">
+                Gerechnet ab deinem Gehaltseingang am {incomeDay ?? 1}. Bei zusätzlichen Einzahlungen kommt die Monatsrate{' '}
+                {offsetLabel(s.monthOffset)}.
+              </p>
+            )}
           </div>
-        </>
-      )}
+        );
+      })}
+
+      <div className="stepper-sum ok" role="status">
+        Zusammen <span className="payout">{euro(budget)}</span> werden dir ausgezahlt.
+      </div>
 
       <p className="help-text">
         Rechenbeispiel für ein Alltagsbudget von {euro(budget)}. Zahlst du mehr oder weniger ein, ändern sich alle Raten im
         gleichen Verhältnis.
       </p>
+      <button className="btn btn-link" onClick={() => setSchedule(defaultSchedule)}>
+        Auf Empfehlung zurücksetzen
+      </button>
     </div>
   );
 }
@@ -589,14 +640,14 @@ export function StepPlan({ data, update, go }: ScreenProps) {
       }
       onBack={() => go('/einrichtung/4')}
       primary={{
-        label: 'Plan stimmt so',
+        label: 'Fortfahren',
         onClick: () => {
           update({ planChecked: true });
           testlog.markPlanChecked();
           go('/einrichtung/6');
         },
       }}
-      secondary={{ label: 'Etwas ändern', onClick: () => go('/einrichtung/4') }}
+      edit={{ label: 'Plan ändern', onClick: () => go('/einrichtung/4') }}
     >
       <PlanTimeline plan={plan} data={data} />
     </StepLayout>
@@ -709,15 +760,20 @@ export function StepConfirm({ data, update, go }: ScreenProps) {
         <SummaryBlock title="Einnahmen" onEdit={() => go('/einrichtung/1')}>
           <Row label={`am ${data.incomeDay}. des Monats`} value={euro(data.income ?? 0)} />
         </SummaryBlock>
-        <SummaryBlock title="Fixkosten (bleiben auf dem Girokonto)" onEdit={() => go('/einrichtung/2')}>
+        <SummaryBlock title="Fixkosten" note="bleiben auf dem Girokonto" onEdit={() => go('/einrichtung/2')}>
           {fixed.length === 0 && <Row label="keine" value={euro(0)} muted />}
           {fixed.map((c) => (
             <Row key={c.id} label={c.name} value={euro(c.amount ?? 0)} muted />
           ))}
         </SummaryBlock>
         <SummaryBlock title="Aufteilung jeder Einzahlung" onEdit={() => go('/einrichtung/3')}>
-          <Row label={`Alltagsbudget (${fmtPct(shareOf(dep.budget, dep.amount))})`} value={euro(dep.budget)} />
-          <Row label={`Rücklagen (${fmtPct(shareOf(dep.reserve, dep.amount))})`} value={euro(dep.reserve)} />
+          <Row
+            label={`Alltagsbudget (${fmtPct(shareOf(dep.budget, dep.amount))})`}
+            value={<span className="payout">{euro(dep.budget)}</span>}
+          />
+          {dep.reserve > 0 && (
+            <Row label={`Rücklagen (${fmtPct(shareOf(dep.reserve, dep.amount))})`} value={euro(dep.reserve)} />
+          )}
           {dep.pots.map((p) => (
             <Row key={p.name} label={`${p.name} (${fmtPct(shareOf(p.amount, dep.amount))})`} value={euro(p.amount)} />
           ))}
@@ -727,8 +783,13 @@ export function StepConfirm({ data, update, go }: ScreenProps) {
           {parts.map((p) => (
             <Row
               key={p.kind}
-              label={`${PART_LABEL[p.kind]} ${partWhen(p.kind, data)}`}
-              value={`${p.count} × ${p.min === p.max ? '' : 'ca. '}${euro(p.max)}`}
+              label={`${PART_LABEL[p.kind]} ${isOnTop(p.kind, data.cycle) ? 'zusätzlich ' : ''}${partWhen(p.kind, data)}`}
+              value={
+                <span className="payout">
+                  {p.min === p.max ? '' : 'ca. '}
+                  {euro(p.max)}
+                </span>
+              }
             />
           ))}
           {first && <Row label="Erste Auszahlung" value={fmtDate(first.date)} muted />}
@@ -745,12 +806,27 @@ export function StepConfirm({ data, update, go }: ScreenProps) {
   );
 }
 
-function SummaryBlock({ title, onEdit, children }: { title: string; onEdit: () => void; children: ReactNode }) {
+function SummaryBlock({
+  title,
+  note,
+  onEdit,
+  children,
+}: {
+  title: string;
+  /** Erklärender Zusatz zum Titel, normal statt fett */
+  note?: string;
+  onEdit: () => void;
+  children: ReactNode;
+}) {
   return (
     <section className="summary-block">
       <div className="summary-head">
-        <h2>{title}</h2>
-        <button className="btn-inline" onClick={onEdit}>
+        <h2>
+          {title}
+          {note && <span className="summary-head-note"> ({note})</span>}
+        </h2>
+        <button className="adjust-btn" onClick={onEdit} aria-label={`${title} ändern`}>
+          <PencilIcon />
           Ändern
         </button>
       </div>

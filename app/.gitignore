@@ -3,3 +3,6 @@ dist
 .DS_Store
 *.log
 *.tsbuildinfo
+
+# Design-Referenzbilder (nur lokal)
+examples

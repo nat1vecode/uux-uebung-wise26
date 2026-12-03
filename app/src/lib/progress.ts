@@ -1,4 +1,4 @@
-import { dailyBudget, freeAmount, scheduleValid } from './plan';
+import { dailyBudget, freeAmount, potsSumOk, scheduleValid } from './plan';
 import type { SetupData } from './types';
 
 /** Ist Schritt n (1–7) vollständig ausgefüllt? */
@@ -9,7 +9,7 @@ export function stepComplete(n: number, d: SetupData): boolean {
     case 2:
       return fixedCostsValid(d) && freeAmount(d) > 0;
     case 3:
-      return potsValid(d) && dailyBudget(d) > 0;
+      return potsValid(d) && potsSumOk(d) && dailyBudget(d) > 0;
     case 4:
       return d.cycle != null && (d.cycle !== 'dynamisch' || scheduleValid(d.schedule));
     case 5:
@@ -39,12 +39,9 @@ export function fixedCostsValid(d: SetupData): boolean {
   });
 }
 
+/** Jeder eigene Topf hat einen Namen. */
 export function potsValid(d: SetupData): boolean {
-  return d.customPots.every((p) => {
-    const hasName = p.name.trim().length > 0;
-    const hasValue = p.value != null && p.value > 0 && (p.mode === 'betrag' || p.value <= 100);
-    return hasName === hasValue;
-  });
+  return d.pots.every((p) => p.kind !== 'custom' || p.name.trim().length > 0);
 }
 
 export function contactValid(contact: string): boolean {

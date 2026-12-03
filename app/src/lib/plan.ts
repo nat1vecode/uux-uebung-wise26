@@ -1,5 +1,16 @@
 import { splitEven } from './money';
-import type { CustomPot, Cycle, Schedule, SetupData } from './types';
+import {
+  BUDGET_COLOR,
+  LEGACY_POT_COLORS,
+  nextPotColor,
+  PRESET_POTS,
+  RESERVE_COLOR,
+  type Cycle,
+  type Pot,
+  type PotKind,
+  type Schedule,
+  type SetupData,
+} from './types';
 
 /** Jeder Eingang wird ab dem Eingangstag auf diese Anzahl Tage verteilt. */
 export const PERIOD_DAYS = 30;
@@ -10,7 +21,6 @@ export const CYCLE_LABEL: Record<Cycle, string> = {
   dynamisch: 'Dynamisch',
   taeglich: 'Täglich',
   woechentlich: 'Wöchentlich',
-  monatlich: 'Monatlich',
 };
 
 export const WEEKDAYS = ['Sonntag', 'Montag', 'Dienstag', 'Mittwoch', 'Donnerstag', 'Freitag', 'Samstag'];
@@ -31,37 +41,113 @@ export function freeAmount(d: SetupData): number {
   return (d.income ?? 0) - fixedTotal(d);
 }
 
-/** Vorschlag: 10 % des frei verfügbaren Betrags als Rücklage, auf 5 € gerundet. */
-export function suggestedReserve(free: number): number {
-  if (free <= 0) return 0;
-  return Math.round((free * 0.1) / 500) * 500;
+/** Schrittweite der Topf-Regler in Prozent */
+export const POT_PCT_STEP = 1;
+/** So viel bleibt mindestens im Alltagsbudget, damit immer etwas ausgezahlt wird. */
+export const MIN_BUDGET_PCT = 5;
+
+const KIND_ORDER: PotKind[] = ['budget', 'reserve', 'custom'];
+
+/**
+ * Das Alltagsbudget ist der Ausgleichstopf: Es bekommt immer, was die anderen Töpfe übrig lassen.
+ * So ergibt die Aufteilung stets genau 100 %. Fehlt es (alte Daten), wird es wieder angelegt.
+ */
+export function withBudgetRest(pots: Pot[]): Pot[] {
+  let list = pots.some((p) => p.kind === 'budget') ? pots : [PRESET_POTS[0], ...pots];
+  list = withColors(list);
+  const others = list.filter((p) => p.kind !== 'budget').reduce((s, p) => s + p.pct, 0);
+  return list
+    .map((p) => (p.kind === 'budget' ? { ...p, pct: Math.max(0, 100 - others) } : p))
+    .sort((a, b) => KIND_ORDER.indexOf(a.kind) - KIND_ORDER.indexOf(b.kind));
+}
+
+/** Vergibt fehlende Farben (ältere Stände): feste Farben für Voreinstellungen, freie für eigene Töpfe. */
+function withColors(pots: Pot[]): Pot[] {
+  const result: Pot[] = [];
+  for (const p of pots) {
+    if (p.color && LEGACY_POT_COLORS[p.color]) result.push({ ...p, color: LEGACY_POT_COLORS[p.color] });
+    else if (p.color) result.push(p);
+    else if (p.kind === 'budget') result.push({ ...p, color: BUDGET_COLOR });
+    else if (p.kind === 'reserve') result.push({ ...p, color: RESERVE_COLOR });
+    else result.push({ ...p, color: nextPotColor([...result, ...pots.filter((q) => q.color)]) });
+  }
+  return result;
+}
+
+/** Höchster Anteil, den ein Nicht-Alltagsbudget-Topf haben darf, ohne das Alltagsbudget unter das Minimum zu drücken. */
+export function maxPotPct(pots: Pot[], id: string): number {
+  const others = pots.filter((p) => p.kind !== 'budget' && p.id !== id).reduce((s, p) => s + p.pct, 0);
+  return Math.max(0, 100 - MIN_BUDGET_PCT - others);
+}
+
+/** Betrag in Cent für einen Prozentanteil. */
+export function pctOf(total: number, pct: number): number {
+  return Math.round((total * pct) / 100);
+}
+
+export function hasPot(d: SetupData, kind: PotKind): boolean {
+  return d.pots.some((p) => p.kind === kind);
+}
+
+/** Summe der Anteile einer Topfart (0, wenn der Topf entfernt wurde). */
+export function potPct(d: SetupData, kind: PotKind): number {
+  return d.pots.filter((p) => p.kind === kind).reduce((s, p) => s + p.pct, 0);
+}
+
+export function potsPctSum(d: SetupData): number {
+  return d.pots.reduce((s, p) => s + p.pct, 0);
+}
+
+export function potsSumOk(d: SetupData): boolean {
+  return Math.abs(potsPctSum(d) - 100) < 0.01;
 }
 
 export function reserveAmount(d: SetupData): number {
-  return d.reserveTouched && d.reserve != null ? d.reserve : suggestedReserve(freeAmount(d));
+  return pctOf(freeAmount(d), potPct(d, 'reserve'));
 }
 
-export function potAmount(pot: CustomPot, free: number): number {
-  if (pot.value == null) return 0;
-  return pot.mode === 'betrag' ? pot.value : Math.round((free * pot.value) / 100);
-}
-
+/** Eigene Töpfe mit Namen und Anteil > 0. */
 export function validPots(d: SetupData) {
-  return d.customPots.filter((p) => p.name.trim() && p.value != null && p.value > 0);
+  return d.pots.filter((p) => p.kind === 'custom' && p.name.trim() && p.pct > 0);
 }
 
 export function potsTotal(d: SetupData): number {
   const free = freeAmount(d);
-  return validPots(d).reduce((sum, p) => sum + potAmount(p, free), 0);
+  return validPots(d).reduce((sum, p) => sum + pctOf(free, p.pct), 0);
 }
 
-/** Alltagsbudget pro Monat: wird gesperrt und in Raten ausgezahlt. */
+/** Alltagsbudget pro Monat: wird gesperrt und in Raten ausgezahlt. Bei 100 % bekommt es den Rundungsrest. */
 export function dailyBudget(d: SetupData): number {
-  return freeAmount(d) - reserveAmount(d) - potsTotal(d);
+  const pct = potPct(d, 'budget');
+  if (pct <= 0) return 0;
+  return potsSumOk(d) ? freeAmount(d) - reserveAmount(d) - potsTotal(d) : pctOf(freeAmount(d), pct);
 }
 
 export function scheduleSum(s: Schedule): number {
   return s.dailyPct + s.weeklyPct + s.monthlyPct;
+}
+
+/** So viel bleibt mindestens für die Tagesrate. */
+export const MIN_DAILY_PCT = 5;
+
+/**
+ * Die Tagesrate ist der Ausgleich: Sie bekommt, was Wochen- und Monatsrate übrig lassen.
+ * Ältere Werte (z. B. aus festen Beträgen) werden dabei auf ganze Prozent gerundet.
+ */
+export function withDailyRest(s: Schedule): Schedule {
+  const snap = (p: number) => Math.max(0, Math.round(p / POT_PCT_STEP) * POT_PCT_STEP);
+  let weeklyPct = snap(s.weeklyPct);
+  let monthlyPct = snap(s.monthlyPct);
+  // Bei Altdaten über dem Limit zuerst die Monatsrate kürzen
+  monthlyPct = Math.min(monthlyPct, 100 - MIN_DAILY_PCT - Math.min(weeklyPct, 100 - MIN_DAILY_PCT));
+  weeklyPct = Math.min(weeklyPct, 100 - MIN_DAILY_PCT - monthlyPct);
+  return { ...s, weeklyPct, monthlyPct, dailyPct: 100 - weeklyPct - monthlyPct };
+}
+
+/** Höchster Anteil für Wochen- bzw. Monatsrate, ohne die Tagesrate unter das Minimum zu drücken. */
+export function maxRatePct(s: Schedule, key: 'weeklyPct' | 'monthlyPct' | 'dailyPct'): number {
+  const other = key === 'weeklyPct' ? s.monthlyPct : s.weeklyPct;
+  return Math.max(0, 100 - MIN_DAILY_PCT - other);
 }
 
 /** Anteile ergeben 100 % (mit Rundungstoleranz) und keiner ist negativ. */
@@ -76,14 +162,6 @@ export function ratesFor(budget: number, s: Schedule) {
     woche: Math.round((budget * s.weeklyPct) / 100 / WEEKLY_PAYOUTS),
     monat: Math.round((budget * s.monthlyPct) / 100),
   };
-}
-
-/** Rechnet feste Tages- und Wochenraten in Anteile um; die Monatsrate ist der Rest. */
-export function scheduleFromRates(budget: number, s: Schedule, dayCents: number, weekCents: number): Schedule {
-  if (budget <= 0) return s;
-  const dailyPct = ((dayCents * PERIOD_DAYS) / budget) * 100;
-  const weeklyPct = ((weekCents * WEEKLY_PAYOUTS) / budget) * 100;
-  return { ...s, dailyPct, weeklyPct, monthlyPct: 100 - dailyPct - weeklyPct };
 }
 
 /** Anteil am eingezahlten Betrag in Prozent, für die Anzeige der Regeln. */
@@ -137,12 +215,6 @@ function nextWeekdays(start: Date, weekday: number, n: number): Date[] {
   return Array.from({ length: n }, (_, i) => addDays(start, offset + i * 7));
 }
 
-/** Nächster Monatstag ab (einschließlich) start. */
-function nextMonthDay(start: Date, day: number): Date {
-  const thisMonth = dateForDay(start.getFullYear(), start.getMonth(), day);
-  return thisMonth >= start ? thisMonth : dateForDay(start.getFullYear(), start.getMonth() + 1, day);
-}
-
 // ---------------------------------------------------------------- Eingänge und Auszahlungen
 
 export type PartKind = 'tag' | 'woche' | 'monat';
@@ -164,7 +236,7 @@ export interface Deposit {
   amount: number;
   budget: number;
   reserve: number;
-  pots: { name: string; amount: number }[];
+  pots: { name: string; amount: number; color: string }[];
   extra: boolean;
 }
 
@@ -176,7 +248,7 @@ export function regularDeposit(d: SetupData, date: Date): Deposit {
     amount: free,
     budget: dailyBudget(d),
     reserve: reserveAmount(d),
-    pots: validPots(d).map((p) => ({ name: p.name.trim(), amount: potAmount(p, free) })),
+    pots: validPots(d).map((p) => ({ name: p.name.trim(), amount: pctOf(free, p.pct), color: p.color })),
     extra: false,
   };
 }
@@ -186,7 +258,7 @@ export function extraDeposit(d: SetupData, date: Date, amount: number): Deposit 
   const base = regularDeposit(d, date);
   const ratio = base.amount > 0 ? amount / base.amount : 0;
   const reserve = Math.round(base.reserve * ratio);
-  const pots = base.pots.map((p) => ({ name: p.name, amount: Math.round(p.amount * ratio) }));
+  const pots = base.pots.map((p) => ({ ...p, amount: Math.round(p.amount * ratio) }));
   const budget = amount - reserve - pots.reduce((s, p) => s + p.amount, 0);
   return { date, amount, budget, reserve, pots, extra: true };
 }
@@ -210,9 +282,6 @@ export function depositPayouts(dep: Deposit, cycle: Cycle, s: Schedule): Payout[
     case 'woechentlich':
       add(weeks, dep.budget, 'woche');
       break;
-    case 'monatlich':
-      add([dep.date], dep.budget, 'monat');
-      break;
     case 'dynamisch': {
       let daily = Math.round((dep.budget * s.dailyPct) / 100);
       const weekly = Math.round((dep.budget * s.weeklyPct) / 100);
@@ -224,7 +293,8 @@ export function depositPayouts(dep: Deposit, cycle: Cycle, s: Schedule): Payout[
       }
       add(days, daily, 'tag');
       add(weeks, weekly, 'woche');
-      add([nextMonthDay(dep.date, s.monthDay)], monthly, 'monat');
+      // Monatsrate relativ zum Eingang dieser Einzahlung, nicht zu einem festen Monatstag
+      add([addDays(dep.date, s.monthOffset)], monthly, 'monat');
       break;
     }
   }
@@ -325,7 +395,45 @@ export function summarizeParts(payouts: Payout[]): PartSummary[] {
 export function partWhen(kind: PartKind, d: SetupData): string {
   if (kind === 'tag') return 'jeden Tag';
   if (kind === 'woche') return `jeden ${WEEKDAYS[d.schedule.weekday]}`;
-  return d.cycle === 'monatlich' ? 'am Tag des Eingangs' : `am ${d.schedule.monthDay}. des Monats`;
+  return monthWhen(d.incomeDay, d.schedule.monthOffset);
+}
+
+/**
+ * Tag im Monat, an dem die Monatsrate des regulären Gehaltseingangs kommt
+ * (Eingangstag aus Schritt 1 + Abstand, z. B. 1. + 14 Tage = 15.).
+ */
+export function monthPayDay(incomeDay: number | null, offset: number, today = new Date()): number {
+  return addDays(nextIncomeDate(incomeDay ?? 1, today), offset).getDate();
+}
+
+/** "am 15. des Monats" */
+export function monthWhen(incomeDay: number | null, offset: number): string {
+  return `am ${monthPayDay(incomeDay, offset)}. des Monats`;
+}
+
+/** "14 Tage nach Eingang", "1 Tag nach Eingang" bzw. "am Tag des Eingangs" */
+export function offsetLabel(offset: number): string {
+  if (offset === 0) return 'am Tag des Eingangs';
+  return `${offset} ${offset === 1 ? 'Tag' : 'Tage'} nach Eingang`;
+}
+
+/**
+ * Wählbare Tage für die Monatsrate innerhalb des 30-Tage-Zeitraums, nach Kalendertag sortiert
+ * (startet beim 1.). Kommt ein Tag doppelt vor (kurzer Monat), zählt der frühere Termin.
+ */
+export function monthDayOptions(incomeDay: number | null, today = new Date()): { offset: number; day: number }[] {
+  const start = nextIncomeDate(incomeDay ?? 1, today);
+  const byDay = new Map<number, number>();
+  for (let offset = 0; offset < PERIOD_DAYS; offset++) {
+    const day = addDays(start, offset).getDate();
+    if (!byDay.has(day)) byDay.set(day, offset);
+  }
+  return [...byDay.entries()].map(([day, offset]) => ({ day, offset })).sort((a, b) => a.day - b.day);
+}
+
+/** Wochen- und Monatsrate kommen beim dynamischen Plan zusätzlich zur Tagesrate. */
+export function isOnTop(kind: PartKind, cycle: Cycle | null): boolean {
+  return (cycle ?? 'dynamisch') === 'dynamisch' && kind !== 'tag';
 }
 
 export const PART_LABEL: Record<PartKind, string> = {

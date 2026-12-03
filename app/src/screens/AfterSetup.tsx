@@ -1,6 +1,7 @@
 import { useState } from 'react';
+import { Confetti } from '../components/Confetti';
 import { PayoutList } from '../components/PlanTimeline';
-import { KeyIcon, LockIcon, Logo, MoneyInput, Row } from '../components/ui';
+import { BigAmount, KeyIcon, LockIcon, Logo, MoneyInput, Row } from '../components/ui';
 import { euro } from '../lib/money';
 import {
   addDays,
@@ -12,11 +13,11 @@ import {
   fmtDate,
   fmtFullDate,
   fmtPct,
+  isOnTop,
   knownDeposits,
   PART_LABEL,
   partWhen,
   PERIOD_DAYS,
-  WEEKLY_PAYOUTS,
   stripTime,
   toIsoDate,
   shareOf,
@@ -32,9 +33,10 @@ export function Done({ data, go }: ScreenProps) {
   const plan = buildPlan(data, data.cycle ?? 'dynamisch');
   return (
     <div className="screen">
+      <Confetti />
       <main className="content">
         <div className="success-badge" aria-hidden="true">
-          ✓
+          🎉
         </div>
         <h1 className="center">Vault ist eingerichtet!</h1>
         <p className="lead center">Wir haben {data.trustedName.trim()} eingeladen, dein zweiter Schlüssel zu sein.</p>
@@ -97,7 +99,7 @@ export function Dashboard({ data, update, go, openTestleitung }: ScreenProps) {
       <main className="content">
         <section className="hero-card">
           <div className="hero-label">Nächste Auszahlung</div>
-          <div className="hero-amount">{next ? euro(next.amount) : '–'}</div>
+          <div className="hero-amount payout-light">{next ? <BigAmount text={euro(next.amount)} /> : '–'}</div>
           {next && (
             <>
               <div className="hero-sub">
@@ -105,7 +107,12 @@ export function Dashboard({ data, update, go, openTestleitung }: ScreenProps) {
               </div>
               {next.parts.length > 1 && (
                 <div className="hero-parts">
-                  {next.parts.map((p) => `${PART_LABEL[p.kind]} ${euro(p.amount)}`).join(' + ')}
+                  {next.parts.map((p, i) => (
+                    <span key={p.kind}>
+                      {i > 0 ? ' + ' : ''}
+                      {PART_LABEL[p.kind]} <span className="payout-light">{euro(p.amount)}</span>
+                    </span>
+                  ))}
                 </div>
               )}
             </>
@@ -113,7 +120,7 @@ export function Dashboard({ data, update, go, openTestleitung }: ScreenProps) {
           <div className="hero-foot">
             <div>
               <span>Kommende 7 Tage</span>
-              <strong>{euro(thisWeek)}</strong>
+              <strong className="payout-light">{euro(thisWeek)}</strong>
             </div>
             <div>
               <span>Auszahlungsplan</span>
@@ -194,7 +201,7 @@ export function Dashboard({ data, update, go, openTestleitung }: ScreenProps) {
                   <span className="muted small">{p.parts.map((x) => PART_LABEL[x.kind]).join(' + ')}</span>
                 </span>
               }
-              value={`+${euro(p.amount)}`}
+              value={<span className="payout">+{euro(p.amount)}</span>}
             />
           ))}
         </section>
@@ -254,7 +261,7 @@ function RulesCard({ data }: { data: SetupData }) {
           { kind: 'woche', pct: s.weeklyPct },
           { kind: 'monat', pct: s.monthlyPct },
         ]
-      : [{ kind: cycle === 'taeglich' ? 'tag' : cycle === 'woechentlich' ? 'woche' : 'monat', pct: 100 }];
+      : [{ kind: cycle === 'taeglich' ? 'tag' : 'woche', pct: 100 }];
 
   return (
     <section className="card">
@@ -267,17 +274,19 @@ function RulesCard({ data }: { data: SetupData }) {
         </div>
         <span className="pot-amount">{fmtPct(shareOf(dep.budget, dep.amount))}</span>
       </div>
-      <div className="pot">
-        <span className="pot-dot pot-reserve" />
-        <div className="pot-text">
-          <strong>Rücklagen</strong>
-          <span>gesperrt · Freigabe mit Vertrauensperson</span>
+      {dep.reserve > 0 && (
+        <div className="pot">
+          <span className="pot-dot pot-reserve" />
+          <div className="pot-text">
+            <strong>Rücklagen</strong>
+            <span>gesperrt · Freigabe mit Vertrauensperson</span>
+          </div>
+          <span className="pot-amount">{fmtPct(shareOf(dep.reserve, dep.amount))}</span>
         </div>
-        <span className="pot-amount">{fmtPct(shareOf(dep.reserve, dep.amount))}</span>
-      </div>
+      )}
       {dep.pots.map((p) => (
         <div className="pot" key={p.name}>
-          <span className="pot-dot pot-custom" />
+          <span className="pot-dot" style={{ background: p.color }} />
           <div className="pot-text">
             <strong>{p.name}</strong>
             <span>gesperrt · Freigabe mit Vertrauensperson</span>
@@ -294,11 +303,12 @@ function RulesCard({ data }: { data: SetupData }) {
             key={r.kind}
             label={
               <span>
-                <span className={`part-tag part-${r.kind}`}>{PART_LABEL[r.kind]}</span> {partWhen(r.kind, data)}
-                {r.kind === 'tag' ? ` (${PERIOD_DAYS}×)` : r.kind === 'woche' ? ` (${WEEKLY_PAYOUTS}×)` : ''}
+                <span className={`part-tag part-${r.kind}`}>{PART_LABEL[r.kind]}</span>{' '}
+                {isOnTop(r.kind, cycle) && <strong className="on-top">zusätzlich </strong>}
+                {partWhen(r.kind, data)}
               </span>
             }
-            value={fmtPct(r.pct)}
+            value={<span className="nowrap">{fmtPct(r.pct)}</span>}
           />
         ))}
       <p className="help-text">

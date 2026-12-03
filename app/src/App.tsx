@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { withBudgetRest, withDailyRest } from './lib/plan';
 import { maxReachableStep } from './lib/progress';
 import { loadJson, saveJson } from './lib/storage';
 import { testlog } from './lib/testlog';
-import { emptySetup, type SetupData } from './lib/types';
+import { CYCLES, defaultSchedule, emptySetup, PRESET_POTS, type SetupData } from './lib/types';
 import { Dashboard, Done, PlanView } from './screens/AfterSetup';
 import {
   StepConfirm,
@@ -47,8 +48,18 @@ function guard(path: string, data: SetupData): string {
   return path;
 }
 
+/** Gespeicherte Daten laden; nicht mehr angebotene Pläne (früher "monatlich") werden zu "dynamisch". */
+function loadSetup(): SetupData {
+  const d = { ...emptySetup, ...loadJson(SETUP_KEY, emptySetup) };
+  if (!d.cycle || !CYCLES.includes(d.cycle)) d.cycle = 'dynamisch';
+  d.schedule = withDailyRest({ ...defaultSchedule, ...d.schedule });
+  // Ältere Stände (Rücklage als Betrag, eigene Töpfe mit festen Beträgen) auf die Prozent-Töpfe zurücksetzen
+  d.pots = Array.isArray(d.pots) ? withBudgetRest(d.pots) : PRESET_POTS;
+  return d;
+}
+
 export default function App() {
-  const [data, setData] = useState<SetupData>(() => ({ ...emptySetup, ...loadJson(SETUP_KEY, emptySetup) }));
+  const [data, setData] = useState<SetupData>(loadSetup);
   const [path, setPath] = useState(currentPath);
   const prevPath = useRef<string | null>(null);
 

@@ -3,6 +3,7 @@ import { euro } from '../lib/money';
 import {
   fmtDate,
   fmtFullDate,
+  isOnTop,
   PART_LABEL,
   partWhen,
   PERIOD_DAYS,
@@ -24,9 +25,12 @@ export function PartSummaryCard({ payouts, data }: { payouts: Payout[]; data: Se
       {parts.map((p) => (
         <div className="part-row" key={p.kind}>
           <span className={`part-tag part-${p.kind}`}>{PART_LABEL[p.kind]}</span>
-          <span className="part-when">{partWhen(p.kind, data)}</span>
-          <span className="part-amount">
-            {p.count} × {p.min === p.max ? '' : 'ca. '}
+          <span className="part-when">
+            {isOnTop(p.kind, data.cycle) && <strong className="on-top">zusätzlich </strong>}
+            {partWhen(p.kind, data)}
+          </span>
+          <span className="part-amount payout">
+            {p.min === p.max ? '' : 'ca. '}
             {euro(p.max)}
           </span>
         </div>
@@ -52,14 +56,16 @@ export function PayoutList({ payouts, numbered = true }: { payouts: Payout[]; nu
                 {numbered && <span className="tl-index"> · Auszahlung {i + 1}</span>}
               </div>
               <div className="tl-parts">
-                {p.parts.map((part) => (
-                  <span key={part.kind} className={`part-tag part-${part.kind}`}>
-                    {PART_LABEL[part.kind]} {euro(part.amount)}
+                {p.parts.map((part, j) => (
+                  <span key={part.kind} className="tl-part">
+                    {j > 0 && <span className="tl-plus">+</span>}
+                    <span className={`part-tag part-${part.kind}`}>{PART_LABEL[part.kind]}</span>
+                    <span className="payout">{euro(part.amount)}</span>
                   </span>
                 ))}
               </div>
             </div>
-            <div className="tl-amount">+{euro(p.amount)}</div>
+            <div className="tl-amount payout">+{euro(p.amount)}</div>
           </div>
         </div>
       ))}
@@ -90,37 +96,37 @@ export function PlanTimeline({ plan, data }: { plan: Plan; data: SetupData }) {
           <div className="tl-title">
             Eingang auf deinem Vault-Konto <strong>{euro(dep.amount)}</strong>
           </div>
+          <div className="tl-split-label">Aufgeteilt in</div>
           <div className="tl-split">
             <div className="split-row">
               <span className="pot-dot pot-budget" /> Alltagsbudget <LockIcon />
-              <span>{euro(dep.budget)}</span>
+              <span className="payout">{euro(dep.budget)}</span>
             </div>
-            <div className="split-row">
-              <span className="pot-dot pot-reserve" /> Rücklagen <LockIcon />
-              <span>{euro(dep.reserve)}</span>
-            </div>
+            {dep.reserve > 0 && (
+              <div className="split-row">
+                <span className="pot-dot pot-reserve" /> Rücklagen <LockIcon />
+                <span>{euro(dep.reserve)}</span>
+              </div>
+            )}
             {dep.pots.map((p) => (
               <div className="split-row" key={p.name}>
-                <span className="pot-dot pot-custom" /> {p.name} <LockIcon />
+                <span className="pot-dot" style={{ background: p.color }} /> {p.name} <LockIcon />
                 <span>{euro(p.amount)}</span>
               </div>
             ))}
-          </div>
-          <div className="tl-note">
-            Alles wird gesperrt. Das Alltagsbudget wird dir nach diesem Plan ausgezahlt. Rücklagen und eigene Töpfe gibt
-            es nur mit Zustimmung deiner Vertrauensperson.
           </div>
         </div>
       </div>
 
       <PartSummaryCard payouts={plan.payouts} data={data} />
 
+      <h2 className="tl-heading">Geplante Auszahlung</h2>
       <PayoutList payouts={plan.payouts} />
 
       <div className="check-sum">
         <span className="check-ok" aria-hidden="true">✓</span>
         <span>
-          Alle Auszahlungen ergeben zusammen <strong>{euro(payoutSum)}</strong> = dein Alltagsbudget.
+          Alle Auszahlungen ergeben zusammen <strong className="payout">{euro(payoutSum)}</strong> = dein Alltagsbudget.
         </span>
       </div>
       <p className="muted small">

@@ -1,29 +1,28 @@
-export type Cycle = 'dynamisch' | 'taeglich' | 'woechentlich' | 'monatlich';
+export type Cycle = 'dynamisch' | 'taeglich' | 'woechentlich';
+
+export const CYCLES: Cycle[] = ['dynamisch', 'taeglich', 'woechentlich'];
 
 /** Einstellungen für den dynamischen Plan und den Auszahlungstag der wöchentlichen Raten. */
 export interface Schedule {
   /**
-   * Eingabeart beim Anpassen. Gespeichert werden immer Anteile, damit die Regeln für jeden
-   * eingezahlten Betrag gelten; feste Beträge werden anhand des Rechenbeispiels umgerechnet.
+   * Anteile des Alltagsbudgets in Prozent (Summe 100). Nur Prozent, damit die Regeln für jeden
+   * eingezahlten Betrag gelten. Wochen- und Monatsrate kommen zusätzlich zur Tagesrate.
    */
-  mode: 'betrag' | 'prozent';
-  /** Anteile des Alltagsbudgets in Prozent (Summe 100, Kommazahlen erlaubt) */
   dailyPct: number;
   weeklyPct: number;
   monthlyPct: number;
   /** Wochentag der Wochenraten, 0 = Sonntag … 6 = Samstag */
   weekday: number;
-  /** Tag im Monat für die Monatsrate (1–28) */
-  monthDay: number;
+  /** Monatsrate so viele Tage nach jedem Geldeingang (0–29), unabhängig von weiteren Einzahlungen */
+  monthOffset: number;
 }
 
 export const defaultSchedule: Schedule = {
-  mode: 'betrag',
   dailyPct: 60,
   weeklyPct: 20,
   monthlyPct: 20,
   weekday: 5,
-  monthDay: 15,
+  monthOffset: 14,
 };
 
 /** Zusätzliche Einzahlung nach der Einrichtung (z. B. Geldgeschenk). */
@@ -42,12 +41,52 @@ export interface FixedCost {
   amount: number | null;
 }
 
-export interface CustomPot {
+export type PotKind = 'budget' | 'reserve' | 'custom';
+
+/**
+ * Topf, in den jede Einzahlung anteilig fließt. Alltagsbudget und Rücklagen sind voreingestellt,
+ * lassen sich aber wie eigene Töpfe entfernen. Nur Prozent – so gilt die Aufteilung für jeden Betrag.
+ */
+export interface Pot {
   id: string;
+  kind: PotKind;
   name: string;
-  mode: 'betrag' | 'prozent';
-  /** Cent bei mode 'betrag', Prozent (z. B. 10) bei mode 'prozent' */
-  value: number | null;
+  /** Anteil am frei verfügbaren Betrag in Prozent (5er-Schritte) */
+  pct: number;
+  /** Eigene Farbe des Topfs (Balken, Punkt, Regler); bleibt beim Entfernen anderer Töpfe gleich */
+  color: string;
+}
+
+export const BUDGET_COLOR = '#22a874';
+export const RESERVE_COLOR = '#3d86f0';
+/**
+ * Farben für eigene Töpfe in fester Reihenfolge (nie zyklisch). Zusammen mit Grün und Blau
+ * geprüft (dataviz-Validator, dunkel auf #141416): Helligkeitsband, Sättigung,
+ * Farbsehschwäche ΔE ≥ 10, Normalsicht ΔE ≥ 15, Kontrast ≥ 3:1.
+ */
+export const CUSTOM_POT_COLORS = ['#e8702a', '#8f6ff0', '#c4960e', '#e0508c', '#6a9f26'];
+
+/** Frühere (helle) Topf-Farben → gleiche Farbe im dunklen Design, für gespeicherte Stände */
+export const LEGACY_POT_COLORS: Record<string, string> = {
+  '#1f8a70': BUDGET_COLOR,
+  '#3d6fb6': RESERVE_COLOR,
+  '#c77d2e': '#e8702a',
+  '#7b5cc4': '#8f6ff0',
+  '#a8901a': '#c4960e',
+  '#c2477f': '#e0508c',
+  '#6b7f1f': '#6a9f26',
+};
+/** Höchstens so viele eigene Töpfe, wie es unterscheidbare Farben gibt */
+export const MAX_CUSTOM_POTS = CUSTOM_POT_COLORS.length;
+
+export const PRESET_POTS: Pot[] = [
+  { id: 'budget', kind: 'budget', name: 'Alltagsbudget', pct: 90, color: BUDGET_COLOR },
+  { id: 'reserve', kind: 'reserve', name: 'Rücklagen', pct: 10, color: RESERVE_COLOR },
+];
+
+/** Erste noch freie Farbe für einen neuen eigenen Topf. */
+export function nextPotColor(pots: Pot[]): string {
+  return CUSTOM_POT_COLORS.find((c) => !pots.some((p) => p.color === c)) ?? CUSTOM_POT_COLORS[0];
 }
 
 export interface SetupData {
@@ -57,12 +96,9 @@ export interface SetupData {
   incomeDay: number | null;
   /** Task 1.2 */
   fixedCosts: FixedCost[];
-  /** Rücklagen pro Monat in Cent; nur gültig, wenn reserveTouched (sonst Vorschlag) */
-  reserve: number | null;
-  reserveTouched: boolean;
-  /** Optionale eigene Töpfe (Task 1.3/1.4) */
-  customPots: CustomPot[];
-  /** Task 1.4 */
+  /** Aufteilung des frei verfügbaren Betrags auf Töpfe (Task 1.3) */
+  pots: Pot[];
+  /** Task 1.4 – dynamisch ist vorausgewählt */
   cycle: Cycle | null;
   schedule: Schedule;
   /** Task 1.5 abgeschlossen */
@@ -81,10 +117,8 @@ export const emptySetup: SetupData = {
   income: null,
   incomeDay: null,
   fixedCosts: [],
-  reserve: null,
-  reserveTouched: false,
-  customPots: [],
-  cycle: null,
+  pots: PRESET_POTS,
+  cycle: 'dynamisch',
   schedule: defaultSchedule,
   planChecked: false,
   trustedName: '',

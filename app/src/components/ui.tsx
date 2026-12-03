@@ -1,7 +1,17 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import {
+  Fragment,
+  useEffect,
+  useId,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type CSSProperties,
+  type ReactNode,
+} from 'react';
 import { centsToInput, parseEuro } from '../lib/money';
 
 export const TOTAL_STEPS = 7;
+
 
 // ---------------------------------------------------------------- Logo
 
@@ -20,7 +30,7 @@ export function Logo({ onSecret, small = false }: { onSecret?: () => void; small
   return (
     <div className={`logo ${small ? 'logo-small' : ''}`} onClick={handle} aria-label="Vault">
       <svg viewBox="0 0 64 64" aria-hidden="true">
-        <rect width="64" height="64" rx="16" fill="var(--brand)" />
+        <rect width="64" height="64" rx="18" fill="var(--logo-bg)" />
         <circle cx="32" cy="32" r="15" fill="none" stroke="var(--accent)" strokeWidth="5" />
         <circle cx="32" cy="32" r="4" fill="var(--accent)" />
       </svg>
@@ -29,7 +39,228 @@ export function Logo({ onSecret, small = false }: { onSecret?: () => void; small
   );
 }
 
+// ---------------------------------------------------------------- Beträge
+
+/** Großer Betrag im Neo-Banking-Stil: Euro groß, Cent und Währung kleiner ("26,25 €"). */
+export function BigAmount({ text }: { text: string }) {
+  const m = text.match(/^(.*?)(,\d+)?(\s*€)$/);
+  if (!m) return <>{text}</>;
+  return (
+    <>
+      {m[1]}
+      <span className="cents">
+        {m[2] ?? ''}
+        {m[3]}
+      </span>
+    </>
+  );
+}
+
+// ---------------------------------------------------------------- Regler
+
+/** Rastpunkte (in %) – die Linie ist dort unterbrochen und mit einem Punkt markiert */
+const DETENTS = [10, 20, 30, 40, 50, 60, 70, 80, 90];
+/** Einrastzone um jeden Zehnerwert (in %). Kleiner als 1, damit z. B. 9 % und 11 % erreichbar bleiben. */
+const SNAP_ZONE = 0.75;
+/** Maße in px: Griff (muss zu --th im CSS passen), Lücke an jedem Rastpunkt */
+const THUMB = 22;
+const GAP = 8;
+/**
+ * Rastpunkte wachsen, wenn sich der Griff nähert: ab GROW_FROM % Abstand, voll groß ab GROW_FULL %
+ * (dann berührt der 22-px-Griff den Punkt gerade; näher liegt der Punkt unter dem Griff). 4 px → 7 px.
+ */
+const GROW_FROM = 8;
+const GROW_FULL = 4;
+const GROW_MAX = 0.75;
+
+/** So viel größer wird der Griff, wenn er genau auf einer 10-%-Stufe steht */
+const THUMB_DETENT_SCALE = 1.3;
+
+/** Größe eines Rastpunkts (Faktor) je nach Abstand des Griffs */
+export function tickScale(value: number, detent: number): number {
+  const dist = Math.abs(value - detent);
+  if (dist >= GROW_FROM) return 1;
+  if (dist <= GROW_FULL) return 1 + GROW_MAX;
+  return 1 + (GROW_MAX * (GROW_FROM - dist)) / (GROW_FROM - GROW_FULL);
+}
+
+/** Stufenloser Rohwert → ganze Prozent; nah an einem Zehnerwert rastet er dort ein. */
+export function snapToDetent(raw: number): number {
+  const nearest = Math.round(raw / 10) * 10;
+  return Math.abs(raw - nearest) <= SNAP_ZONE ? nearest : Math.round(raw);
+}
+
+interface DetentSliderProps {
+  value: number;
+  /** Farbe der Füllung */
+  color: string;
+  /** Höchster erlaubter Wert; darüber ist die Linie schraffiert. Die Skala bleibt 0–100. */
+  max?: number;
+  label?: string;
+  /** Ohne onChange: reine Anzeige ohne Griff (z. B. für den Rest-Topf) */
+  onChange?: (value: number) => void;
+}
+
+/**
+ * Prozent-Regler 0–100: jeder ganze Prozentwert ist erreichbar, an jedem Zehnerwert rastet er leicht ein.
+ * Die Linie ist an den Rastpunkten unterbrochen und dort mit einem Punkt markiert. Beim Ziehen zeigt eine
+ * Blase den Wert. Pfeiltasten: ±1 %, Bild↑/↓: ±10 %.
+ */
+export function DetentSlider({ value, color, max = 100, label, onChange }: DetentSliderProps) {
+  const [dragging, setDragging] = useState(false);
+  useEffect(() => {
+    if (!dragging) return;
+    const stop = () => setDragging(false);
+    window.addEventListener('pointerup', stop);
+    window.addEventListener('pointercancel', stop);
+    return () => {
+      window.removeEventListener('pointerup', stop);
+      window.removeEventListener('pointercancel', stop);
+    };
+  }, [dragging]);
+
+  // Breite messen: Segmente, Punkte und Füllung werden in px gesetzt, damit alles exakt zum Griff passt.
+  const ref = useRef<HTMLDivElement>(null);
+  const [width, setWidth] = useState(0);
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    setWidth(el.clientWidth);
+    const ro = new ResizeObserver(() => setWidth(el.clientWidth));
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
+
+  const set = (v: number) => onChange?.(Math.max(0, Math.min(v, max)));
+  /** Mitte des Griffs bei Wert p (0–100), wie beim nativen Range-Input */
+  const pos = (p: number) => THUMB / 2 + ((width - THUMB) * p) / 100;
+  const fillEnd = pos(value);
+  const availEnd = pos(Math.max(value, max));
+  const bounds = [0, ...DETENTS, 100];
+
+  return (
+    <div
+      ref={ref}
+      className={`slider ${onChange ? '' : 'slider-static'}`}
+      style={{ '--c': color } as CSSProperties}
+      aria-hidden={onChange ? undefined : true}
+    >
+      {width > 0 &&
+        bounds.slice(0, -1).map((from, i) => {
+          // Segment zwischen zwei Rastpunkten; außen bis an den Rand, innen mit halber Lücke Abstand
+          const left = i === 0 ? 0 : pos(from) + GAP / 2;
+          const right = i === bounds.length - 2 ? width : pos(bounds[i + 1]) - GAP / 2;
+          const w = right - left;
+          const fill = Math.max(0, Math.min(w, fillEnd - left));
+          const avail = Math.max(0, Math.min(w, availEnd - left));
+          return (
+            <span
+              key={from}
+              className="slider-seg"
+              style={{ left, width: w, '--avail': `${avail}px` } as CSSProperties}
+            >
+              {fill > 0 && <span className="slider-fill" style={{ width: fill }} />}
+            </span>
+          );
+        })}
+      {width > 0 &&
+        DETENTS.map((d) => (
+          <span
+            key={d}
+            className={`slider-tick ${d <= value ? 'on' : ''} ${d > max ? 'off' : ''}`}
+            // Nur bei bedienbaren Reglern wächst der Punkt, dem sich der Griff nähert
+            style={{ left: pos(d), '--ts': onChange ? tickScale(value, d) : 1 } as CSSProperties}
+          />
+        ))}
+      {onChange && dragging && (
+        <span className="slider-bubble" style={{ left: fillEnd }} aria-hidden="true">
+          {value} %
+        </span>
+      )}
+      {onChange && (
+        <input
+          type="range"
+          className="slider-input"
+          // Griff wird auf einer 10-%-Stufe größer
+          style={{ '--thumb-scale': DETENTS.includes(value) ? THUMB_DETENT_SCALE : 1 } as CSSProperties}
+          min={0}
+          max={100}
+          step="any"
+          value={value}
+          aria-label={label}
+          aria-valuetext={`${value} Prozent`}
+          onPointerDown={() => setDragging(true)}
+          onBlur={() => setDragging(false)}
+          onKeyDown={(e) => {
+            const delta = { ArrowRight: 1, ArrowUp: 1, ArrowLeft: -1, ArrowDown: -1, PageUp: 10, PageDown: -10 }[e.key];
+            if (delta != null) {
+              e.preventDefault();
+              set(value + delta);
+            } else if (e.key === 'Home' || e.key === 'End') {
+              e.preventDefault();
+              set(e.key === 'Home' ? 0 : max);
+            }
+          }}
+          onChange={(e) => set(snapToDetent(Number(e.target.value)))}
+        />
+      )}
+    </div>
+  );
+}
+
 // ---------------------------------------------------------------- Layout
+
+/**
+ * Fortschritt als Bubbles mit dünnen Verbindungslinien. Die Linien halten Abstand zu den Bubbles.
+ * Aktueller Schritt: breitere Bubble mit „Schritt X“. Alle Schritte links davon: weiß ausgefüllt.
+ */
+let lastShownStep: number | null = null;
+
+/** Bubble-Größe in px nach Abstand zum aktuellen Schritt (Index = Abstand; 0 = aktuell, regelt das CSS). */
+const BUBBLE_SIZE = [30, 24, 21, 19, 17, 16, 15];
+
+function StepBubbles({ current }: { current: number }) {
+  // Jeder Schritt ist ein eigener Bildschirm. Damit die Bubbles trotzdem auf- und zugehen, startet die Anzeige
+  // beim zuletzt gezeigten Schritt und wechselt erst nach dem ersten Bild zum aktuellen.
+  const [shown, setShown] = useState(() => lastShownStep ?? current);
+  useEffect(() => {
+    lastShownStep = current;
+    let inner = 0;
+    const outer = requestAnimationFrame(() => {
+      inner = requestAnimationFrame(() => setShown(current));
+    });
+    return () => {
+      cancelAnimationFrame(outer);
+      cancelAnimationFrame(inner);
+    };
+  }, [current]);
+
+  const steps = Array.from({ length: TOTAL_STEPS }, (_, i) => i + 1);
+  return (
+    <ol className="steps" aria-label={`Schritt ${current} von ${TOTAL_STEPS}`}>
+      {steps.map((n) => {
+        const done = n < shown;
+        const active = n === shown;
+        return (
+          <Fragment key={n}>
+            {n > 1 && <li className={`step-line ${n <= shown ? 'done' : ''}`} aria-hidden="true" />}
+            <li
+              className={`step-bubble ${active ? 'active' : ''} ${done ? 'done' : ''}`}
+              style={{ '--s': `${BUBBLE_SIZE[Math.abs(n - shown)]}px` } as CSSProperties}
+              aria-current={n === current ? 'step' : undefined}
+              aria-label={`Schritt ${n}${done ? ', fertig' : ''}`}
+            >
+              <span className="step-word" aria-hidden="true">
+                Schritt&nbsp;
+              </span>
+              {n}
+            </li>
+          </Fragment>
+        );
+      })}
+    </ol>
+  );
+}
 
 interface StepLayoutProps {
   step: number;
@@ -39,12 +270,14 @@ interface StepLayoutProps {
   onBack: () => void;
   primary: { label: string; onClick: () => void; disabled?: boolean };
   secondary?: { label: string; onClick: () => void };
+  /** Schmaler Stift-Button links neben dem Haupt-Button (z. B. „Plan ändern“); label dient als Bedienhilfe-Name */
+  edit?: { label: string; onClick: () => void };
   hint?: ReactNode;
   /** Wird direkt über dem Hauptbutton angezeigt (z. B. Bestätigungs-Checkbox). */
   footerExtra?: ReactNode;
 }
 
-export function StepLayout({ step, title, lead, children, onBack, primary, secondary, hint, footerExtra }: StepLayoutProps) {
+export function StepLayout({ step, title, lead, children, onBack, primary, secondary, edit, hint, footerExtra }: StepLayoutProps) {
   const headingRef = useRef<HTMLHeadingElement>(null);
   useEffect(() => {
     window.scrollTo(0, 0);
@@ -59,14 +292,7 @@ export function StepLayout({ step, title, lead, children, onBack, primary, secon
             <path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" />
           </svg>
         </button>
-        <div className="progress" aria-label={`Schritt ${step} von ${TOTAL_STEPS}`}>
-          <div className="progress-label">
-            Schritt {step} von {TOTAL_STEPS}
-          </div>
-          <div className="progress-track">
-            <div className="progress-fill" style={{ width: `${(step / TOTAL_STEPS) * 100}%` }} />
-          </div>
-        </div>
+        <StepBubbles current={step} />
       </header>
 
       <main className="content">
@@ -80,9 +306,16 @@ export function StepLayout({ step, title, lead, children, onBack, primary, secon
       <footer className="action-bar">
         {hint && <div className="action-hint">{hint}</div>}
         {footerExtra}
-        <button className="btn btn-primary" onClick={primary.onClick} disabled={primary.disabled}>
-          {primary.label}
-        </button>
+        <div className="action-row">
+          {edit && (
+            <button className="btn btn-icon" onClick={edit.onClick} aria-label={edit.label} title={edit.label}>
+              <PencilIcon />
+            </button>
+          )}
+          <button className="btn btn-primary" onClick={primary.onClick} disabled={primary.disabled}>
+            {primary.label}
+          </button>
+        </div>
         {secondary && (
           <button className="btn btn-ghost" onClick={secondary.onClick}>
             {secondary.label}
@@ -147,12 +380,38 @@ export function MoneyInput({ value, onChange, label, placeholder = '0', autoFocu
   );
 }
 
+/** Ausklappbare Erklärung; fährt wie die Anpassen-Bereiche animiert auf und zu. */
 export function Info({ title, children }: { title: string; children: ReactNode }) {
+  const [open, setOpen] = useState(false);
+  const bodyId = useId();
   return (
-    <details className="info">
-      <summary>{title}</summary>
-      <div className="info-body">{children}</div>
-    </details>
+    <div className={`info ${open ? 'open' : ''}`}>
+      <button className="info-toggle" aria-expanded={open} aria-controls={bodyId} onClick={() => setOpen((o) => !o)}>
+        <svg className="info-chevron" viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M9 6l6 6-6 6" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" />
+        </svg>
+        {title}
+      </button>
+      <Collapse open={open} id={bodyId}>
+        <div className="info-body">{children}</div>
+      </Collapse>
+    </div>
+  );
+}
+
+/** Stift-Symbol für „Anpassen“ und „Ändern“ */
+export function PencilIcon() {
+  return (
+    <svg className="inline-icon" viewBox="0 0 24 24" aria-hidden="true">
+      <path
+        d="M4 20h4L19 9a2.8 2.8 0 0 0-4-4L4 16v4zM13.5 6.5l4 4"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="2"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </svg>
   );
 }
 
@@ -180,5 +439,59 @@ export function KeyIcon() {
       <circle cx="8" cy="12" r="4" fill="none" stroke="currentColor" strokeWidth="2" />
       <path d="M12 12h9M18 12v3M21 12v2" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
     </svg>
+  );
+}
+
+/** Nutzer möchte keine Bewegung (Systemeinstellung). */
+export function prefersReducedMotion(): boolean {
+  return typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+}
+
+/**
+ * Fährt seinen Inhalt in der Höhe aus und ein (CSS grid-rows 0fr ↔ 1fr) und blendet ihn dabei ein.
+ * Der Inhalt bleibt während des Einfahrens sichtbar und wird danach entfernt.
+ */
+export function Collapse({ open, id, children }: { open: boolean; id?: string; children: ReactNode }) {
+  const [mounted, setMounted] = useState(open);
+  const [expanded, setExpanded] = useState(open);
+  // ganz ausgefahren: Inhalt darf überstehen (z. B. Wertblase eines Reglers)
+  const [settled, setSettled] = useState(open);
+
+  useEffect(() => {
+    setSettled(false);
+    if (open) {
+      setMounted(true);
+      // erst eingeklappt zeichnen, dann ausfahren – sonst gibt es nichts zu animieren
+      let inner = 0;
+      const outer = requestAnimationFrame(() => {
+        inner = requestAnimationFrame(() => {
+          setExpanded(true);
+          if (prefersReducedMotion()) setSettled(true);
+        });
+      });
+      return () => {
+        cancelAnimationFrame(outer);
+        cancelAnimationFrame(inner);
+      };
+    }
+    setExpanded(false);
+    if (prefersReducedMotion()) setMounted(false);
+    return undefined;
+  }, [open]);
+
+  if (!mounted) return null;
+  return (
+    <div
+      id={id}
+      className={`collapse ${expanded ? 'open' : ''} ${settled ? 'settled' : ''}`}
+      aria-hidden={!open || undefined}
+      onTransitionEnd={(e) => {
+        if (e.target !== e.currentTarget || e.propertyName !== 'grid-template-rows') return;
+        if (open) setSettled(true);
+        else setMounted(false);
+      }}
+    >
+      <div className="collapse-inner">{children}</div>
+    </div>
   );
 }

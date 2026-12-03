@@ -27,7 +27,7 @@ export function Welcome({ go, openTestleitung }: ScreenProps) {
             </span>
             <div>
               <strong>Vault sperrt den Rest.</strong>
-              <span>Du bekommst ihn täglich, wöchentlich oder monatlich ausgezahlt.</span>
+              <span>Du bekommst ihn nach und nach ausgezahlt: täglich, wöchentlich oder beides.</span>
             </div>
           </li>
           <li>
