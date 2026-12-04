@@ -32,6 +32,27 @@ export interface ExtraDeposit {
   date: string;
   /** Cent */
   amount: number;
+  /** Aufteilung zum Zeitpunkt der Einzahlung – spätere Änderungen an den Töpfen gelten erst für neue Einzahlungen */
+  pots?: Pot[];
+}
+
+/**
+ * Vorzeitige Auszahlung aus einem gesperrten Topf. Die Vertrauensperson bekommt einen Link per Mail/SMS
+ * und erteilt darüber die Freigabe; danach wird der Betrag ausgezahlt.
+ */
+export interface Release {
+  id: string;
+  potId: string;
+  /** Name des Topfs beim Anfragen (bleibt lesbar, falls der Topf später umbenannt wird) */
+  potName: string;
+  /** Cent */
+  amount: number;
+  reason: string;
+  /** YYYY-MM-DD */
+  requestedAt: string;
+  status: 'angefragt' | 'freigegeben';
+  /** YYYY-MM-DD, Tag der Freigabe und Auszahlung */
+  releasedAt?: string;
 }
 
 export interface FixedCost {
@@ -103,14 +124,24 @@ export interface SetupData {
   schedule: Schedule;
   /** Task 1.5 abgeschlossen */
   planChecked: boolean;
-  /** Task 1.6 */
-  trustedName: string;
+  /** Task 1.6: E-Mail-Adresse oder Handynummer der Vertrauensperson (Freigaben kommen per Link) */
   trustedContact: string;
   /** Task 1.7 */
   lockAccepted: boolean;
   completed: boolean;
+  /** Tag der abgeschlossenen Einrichtung (YYYY-MM-DD); ab da laufen die Lastschriften */
+  setupDate: string | null;
+  /**
+   * SEPA-Lastschriftmandat: Vault zieht am Geldeingangstag ein. Ohne Mandat überweist man selbst.
+   * `from` = erster Geldeingang, ab dem die letzte Änderung gilt (null = seit der Einrichtung).
+   */
+  mandate: { active: boolean; from: string | null };
+  /** Angepasster Lastschriftbetrag: gilt ab dem Geldeingang `from` (YYYY-MM-DD); null = Einnahmen − Fixkosten */
+  standingOrder: { amount: number; from: string } | null;
   /** Einzahlungen nach der Einrichtung (Übersicht) */
   extraDeposits: ExtraDeposit[];
+  /** Angefragte und erteilte Freigaben gesperrter Töpfe */
+  releases: Release[];
 }
 
 export const emptySetup: SetupData = {
@@ -121,11 +152,14 @@ export const emptySetup: SetupData = {
   cycle: 'dynamisch',
   schedule: defaultSchedule,
   planChecked: false,
-  trustedName: '',
   trustedContact: '',
   lockAccepted: false,
   completed: false,
+  setupDate: null,
+  mandate: { active: true, from: null },
+  standingOrder: null,
   extraDeposits: [],
+  releases: [],
 };
 
 let idCounter = 0;

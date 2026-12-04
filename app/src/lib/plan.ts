@@ -8,14 +8,16 @@ import {
   type Cycle,
   type Pot,
   type PotKind,
+  type Release,
   type Schedule,
   type SetupData,
 } from './types';
 
-/** Jeder Eingang wird ab dem Eingangstag auf diese Anzahl Tage verteilt. */
-export const PERIOD_DAYS = 30;
-/** Anzahl Wochenraten pro Eingang */
-export const WEEKLY_PAYOUTS = 4;
+/*
+ * Auszahlungen laufen in Perioden: vom Geldeingangstag (Schritt 1) bis zum Tag vor dem nächsten. Die SEPA-Lastschrift
+ * startet ihre Periode am Eingangstag; eigene Überweisungen werden erst ab dem nächsten Geldeingangstag mit
+ * ausgezahlt. So bleiben alle Termine (auch die Monatsrate) jeden Monat gleich.
+ */
 
 export const CYCLE_LABEL: Record<Cycle, string> = {
   dynamisch: 'Dynamisch',
@@ -155,15 +157,6 @@ export function scheduleValid(s: Schedule): boolean {
   return Math.abs(scheduleSum(s) - 100) < 0.01 && [s.dailyPct, s.weeklyPct, s.monthlyPct].every((p) => p >= -0.0001);
 }
 
-/** Höhe einer einzelnen Tages-, Wochen- und Monatsrate (Cent) für ein Alltagsbudget. */
-export function ratesFor(budget: number, s: Schedule) {
-  return {
-    tag: Math.round((budget * s.dailyPct) / 100 / PERIOD_DAYS),
-    woche: Math.round((budget * s.weeklyPct) / 100 / WEEKLY_PAYOUTS),
-    monat: Math.round((budget * s.monthlyPct) / 100),
-  };
-}
-
 /** Anteil am eingezahlten Betrag in Prozent, für die Anzeige der Regeln. */
 export function shareOf(part: number, total: number): number {
   return total > 0 ? (part / total) * 100 : 0;
@@ -201,12 +194,21 @@ export function fromIsoDate(s: string): Date {
   return new Date(y, m - 1, d);
 }
 
-/** Nächster Eingangstag nach heute (heute selbst zählt nicht, da der Dauerauftrag erst eingerichtet wird). */
+/** Nächster Eingangstag nach heute (heute selbst zählt nicht, da die Lastschrift erst eingerichtet wird). */
 export function nextIncomeDate(day: number, today = new Date()): Date {
   const t = stripTime(today);
   let candidate = dateForDay(t.getFullYear(), t.getMonth(), day);
   if (candidate <= t) candidate = dateForDay(t.getFullYear(), t.getMonth() + 1, day);
   return candidate;
+}
+
+function daysBetween(a: Date, b: Date): number {
+  return Math.round((stripTime(b).getTime() - stripTime(a).getTime()) / 86_400_000);
+}
+
+/** Länge der Auszahlungsperiode ab einem Geldeingangstag (bis zum Tag vor dem nächsten), 28–31 Tage. */
+export function periodDays(start: Date, incomeDay: number): number {
+  return daysBetween(start, nextIncomeDate(incomeDay, start));
 }
 
 /** Die ersten n Termine mit diesem Wochentag ab (einschließlich) start. */
@@ -231,40 +233,65 @@ export interface Payout {
 }
 
 export interface Deposit {
+  /** Tag des Eingangs auf dem Vault-Konto */
   date: Date;
+  /** Ab diesem Geldeingangstag wird ausgezahlt (Lastschrift: derselbe Tag; Überweisung: der nächste) */
+  payoutStart: Date;
   /** gesamter Eingang auf dem Vault-Konto */
   amount: number;
   budget: number;
   reserve: number;
-  pots: { name: string; amount: number; color: string }[];
+  /** Topf, in den die Rücklage fließt (null, wenn es keine Rücklagen gibt) */
+  reserveId: string | null;
+  /** eigene Töpfe */
+  pots: { id: string; name: string; amount: number; color: string }[];
   extra: boolean;
 }
 
-/** Regulärer monatlicher Eingang per Dauerauftrag (Betrag nach Fixkosten). */
+/** Teilt einen Betrag nach den Prozenten der Töpfe auf; das Alltagsbudget bekommt den Rest (auch Rundungsreste). */
+function splitDeposit(date: Date, payoutStart: Date, amount: number, pots: Pot[], extra: boolean): Deposit {
+  const reservePot = pots.find((p) => p.kind === 'reserve' && p.pct > 0);
+  const reserve = reservePot ? pctOf(amount, reservePot.pct) : 0;
+  const custom = pots
+    .filter((p) => p.kind === 'custom' && p.name.trim() && p.pct > 0)
+    .map((p) => ({ id: p.id, name: p.name.trim(), amount: pctOf(amount, p.pct), color: p.color }));
+  const budget = amount - reserve - custom.reduce((s, p) => s + p.amount, 0);
+  return { date, payoutStart, amount, budget, reserve, reserveId: reservePot?.id ?? null, pots: custom, extra };
+}
+
+/** Lastschriftbetrag an einem Eingangstag: angepasster Betrag ab seinem Startdatum, sonst Einnahmen − Fixkosten. */
+export function standingAmount(d: SetupData, date: Date): number {
+  const so = d.standingOrder;
+  return so && date >= fromIsoDate(so.from) ? so.amount : freeAmount(d);
+}
+
+/** Zieht Vault an diesem Geldeingangstag per SEPA-Lastschrift ein? */
+export function hasDebit(d: SetupData, date: Date): boolean {
+  const m = d.mandate ?? { active: true, from: null };
+  if (!m.from) return m.active;
+  return date >= fromIsoDate(m.from) ? m.active : !m.active;
+}
+
+/** Erster Geldeingangstag am oder nach diesem Datum: ab da wird eine Überweisung ausgezahlt. */
+export function payoutStartFor(day: number, date: Date): Date {
+  return nextIncomeDate(day, addDays(date, -1));
+}
+
+/** Regulärer monatlicher Eingang per SEPA-Lastschrift; wird ab seinem Eingangstag ausgezahlt. */
 export function regularDeposit(d: SetupData, date: Date): Deposit {
-  const free = freeAmount(d);
-  return {
-    date,
-    amount: free,
-    budget: dailyBudget(d),
-    reserve: reserveAmount(d),
-    pots: validPots(d).map((p) => ({ name: p.name.trim(), amount: pctOf(free, p.pct), color: p.color })),
-    extra: false,
-  };
+  return splitDeposit(date, date, standingAmount(d, date), d.pots, false);
 }
 
-/** Zusätzlicher Eingang: wird im selben Verhältnis wie der Monatsplan auf die Töpfe aufgeteilt. */
-export function extraDeposit(d: SetupData, date: Date, amount: number): Deposit {
-  const base = regularDeposit(d, date);
-  const ratio = base.amount > 0 ? amount / base.amount : 0;
-  const reserve = Math.round(base.reserve * ratio);
-  const pots = base.pots.map((p) => ({ ...p, amount: Math.round(p.amount * ratio) }));
-  const budget = amount - reserve - pots.reduce((s, p) => s + p.amount, 0);
-  return { date, amount, budget, reserve, pots, extra: true };
+/**
+ * Eigene Überweisung: wird nach den Prozenten der Töpfe aufgeteilt – mit der Aufteilung, die beim Einzahlen galt,
+ * falls sie gespeichert ist – und ab dem nächsten Geldeingangstag (oder demselben Tag) ausgezahlt.
+ */
+export function extraDeposit(d: SetupData, date: Date, amount: number, pots: Pot[] = d.pots): Deposit {
+  return splitDeposit(date, payoutStartFor(d.incomeDay ?? 1, date), amount, pots, true);
 }
 
-/** Auszahlungen eines einzelnen Eingangs, verteilt ab Eingangstag. */
-export function depositPayouts(dep: Deposit, cycle: Cycle, s: Schedule): Payout[] {
+/** Auszahlungen eines einzelnen Eingangs, verteilt über seine Periode (Geldeingangstag bis Tag vor dem nächsten). */
+export function depositPayouts(dep: Deposit, cycle: Cycle, s: Schedule, incomeDay: number): Payout[] {
   const result: Payout[] = [];
   const add = (dates: Date[], total: number, kind: PartKind) => {
     if (total <= 0 || dates.length === 0) return;
@@ -272,8 +299,11 @@ export function depositPayouts(dep: Deposit, cycle: Cycle, s: Schedule): Payout[
       result.push({ date: dates[i], amount, parts: [{ kind, amount }] });
     });
   };
-  const days = Array.from({ length: PERIOD_DAYS }, (_, i) => addDays(dep.date, i));
-  const weeks = nextWeekdays(dep.date, s.weekday, WEEKLY_PAYOUTS);
+  const start = dep.payoutStart;
+  const length = periodDays(start, incomeDay);
+  const days = Array.from({ length }, (_, i) => addDays(start, i));
+  // alle Wochentermine innerhalb der Periode (4 oder 5)
+  const weeks = nextWeekdays(start, s.weekday, 5).filter((w) => daysBetween(start, w) < length);
 
   switch (cycle) {
     case 'taeglich':
@@ -293,8 +323,8 @@ export function depositPayouts(dep: Deposit, cycle: Cycle, s: Schedule): Payout[
       }
       add(days, daily, 'tag');
       add(weeks, weekly, 'woche');
-      // Monatsrate relativ zum Eingang dieser Einzahlung, nicht zu einem festen Monatstag
-      add([addDays(dep.date, s.monthOffset)], monthly, 'monat');
+      // Monatsrate immer am gleichen Abstand zum Geldeingangstag (in kurzen Monaten am letzten Tag der Periode)
+      add([addDays(start, Math.min(s.monthOffset, length - 1))], monthly, 'monat');
       break;
     }
   }
@@ -331,39 +361,90 @@ export interface Plan {
   payouts: Payout[];
 }
 
-function planFor(deposit: Deposit, cycle: Cycle, s: Schedule): Plan {
-  const payouts = depositPayouts(deposit, cycle, s);
-  // Ende = letzte tatsächliche Auszahlung (bei wöchentlich z. B. der 4. Freitag)
-  const end = payouts.length ? payouts[payouts.length - 1].date : deposit.date;
-  return { deposit, start: deposit.date, end, payouts };
+function planFor(deposit: Deposit, cycle: Cycle, s: Schedule, incomeDay: number): Plan {
+  const payouts = depositPayouts(deposit, cycle, s, incomeDay);
+  // Ende = letzte tatsächliche Auszahlung (bei wöchentlich z. B. der letzte Freitag der Periode)
+  const end = payouts.length ? payouts[payouts.length - 1].date : deposit.payoutStart;
+  return { deposit, start: deposit.payoutStart, end, payouts };
 }
 
 /** Plan für den ersten regulären Eingang (Task 1.5). */
 export function buildPlan(d: SetupData, cycle: Cycle, today = new Date()): Plan {
-  return planFor(regularDeposit(d, nextIncomeDate(d.incomeDay ?? 1, today)), cycle, d.schedule);
+  return planFor(regularDeposit(d, nextIncomeDate(d.incomeDay ?? 1, today)), cycle, d.schedule, d.incomeDay ?? 1);
 }
 
-/** Alle bekannten Eingänge: zusätzliche Einzahlungen und die nächsten regulären Eingänge. */
-export function knownDeposits(d: SetupData, today = new Date(), regularCount = 2): Deposit[] {
-  const first = nextIncomeDate(d.incomeDay ?? 1, today);
-  const regular = Array.from({ length: regularCount }, (_, i) =>
-    regularDeposit(d, i === 0 ? first : dateForDay(first.getFullYear(), first.getMonth() + i, d.incomeDay ?? 1)),
-  );
-  const extras = d.extraDeposits.map((e) => extraDeposit(d, fromIsoDate(e.date), e.amount));
+/** Betrag je Ratenart im ersten Plan (höchste Einzelrate, ganze Beträge ohne „ca.“). */
+export function planRates(d: SetupData, cycle: Cycle = d.cycle ?? 'dynamisch'): Record<PartKind, number> {
+  const rates: Record<PartKind, number> = { tag: 0, woche: 0, monat: 0 };
+  summarizeParts(buildPlan({ ...d, cycle }, cycle).payouts).forEach((p) => (rates[p.kind] = p.max));
+  return rates;
+}
+
+/**
+ * Alle bekannten Eingänge: eigene Überweisungen und die Lastschriften seit der Einrichtung
+ * plus die nächsten `futureRegular` geplanten (nur solange ein Mandat besteht).
+ */
+export function knownDeposits(d: SetupData, today = new Date(), futureRegular = 2): Deposit[] {
+  const t = stripTime(today);
+  const day = d.incomeDay ?? 1;
+  const first = nextIncomeDate(day, d.setupDate ? fromIsoDate(d.setupDate) : t);
+  const regular: Deposit[] = [];
+  let future = 0;
+  for (let i = 0; future < futureRegular && i < 120; i++) {
+    const date = dateForDay(first.getFullYear(), first.getMonth() + i, day);
+    if (date > t) future += 1;
+    if (hasDebit(d, date)) regular.push(regularDeposit(d, date));
+  }
+  const extras = d.extraDeposits.map((e) => extraDeposit(d, fromIsoDate(e.date), e.amount, e.pots ?? d.pots));
   return [...extras, ...regular].sort((a, b) => a.date.getTime() - b.date.getTime());
 }
 
-/** Alle künftigen Auszahlungen aus allen Eingängen, je Tag zusammengefasst. */
-export function upcomingPayouts(d: SetupData, today = new Date(), regularCount = 2): Payout[] {
-  const cycle = d.cycle ?? 'dynamisch';
-  const t = stripTime(today);
-  const all = knownDeposits(d, today, regularCount).flatMap((dep) => depositPayouts(dep, cycle, d.schedule));
-  return mergePayouts(all).filter((p) => p.date >= t);
+/** Eingang ist schon da (heute oder früher). */
+export function isReceived(dep: Deposit, today = new Date()): boolean {
+  return dep.date <= stripTime(today);
 }
 
-export function depositEnd(dep: Deposit, d: SetupData): Date {
-  return planFor(dep, d.cycle ?? 'dynamisch', d.schedule).end;
+/** Alle Auszahlungen aus allen bekannten Eingängen (bisherige und kommende), je Tag zusammengefasst. */
+export function allPayouts(d: SetupData, today = new Date(), futureRegular = 2): Payout[] {
+  const cycle = d.cycle ?? 'dynamisch';
+  return mergePayouts(
+    knownDeposits(d, today, futureRegular).flatMap((dep) => depositPayouts(dep, cycle, d.schedule, d.incomeDay ?? 1)),
+  );
 }
+
+/** Auszahlung ist erfolgt: Auszahlungen bis einschließlich heute gelten als ausgezahlt. */
+export function isPaid(p: Payout, today = new Date()): boolean {
+  return p.date <= stripTime(today);
+}
+
+/** Künftige Auszahlungen (nach heute). */
+export function upcomingPayouts(d: SetupData, today = new Date(), futureRegular = 2): Payout[] {
+  return allPayouts(d, today, futureRegular).filter((p) => !isPaid(p, today));
+}
+
+// ---------------------------------------------------------------- Töpfe und Freigaben
+
+/**
+ * Guthaben je gesperrtem Topf (Topf-ID → Cent): Anteile aller bereits eingegangenen Einzahlungen,
+ * abzüglich freigegebener vorzeitiger Auszahlungen.
+ */
+export function potBalances(d: SetupData, today = new Date()): Map<string, number> {
+  const balances = new Map<string, number>();
+  const add = (id: string, amount: number) => balances.set(id, (balances.get(id) ?? 0) + amount);
+  for (const dep of knownDeposits(d, today)) {
+    if (!isReceived(dep, today)) continue;
+    if (dep.reserveId && dep.reserve > 0) add(dep.reserveId, dep.reserve);
+    dep.pots.forEach((p) => add(p.id, p.amount));
+  }
+  for (const r of d.releases) if (r.status === 'freigegeben') add(r.potId, -r.amount);
+  return balances;
+}
+
+/** Offene Freigabe-Anfrage eines Topfs */
+export function pendingRelease(d: SetupData, potId: string): Release | undefined {
+  return d.releases.find((r) => r.potId === potId && r.status === 'angefragt');
+}
+
 
 // ---------------------------------------------------------------- Zusammenfassung je Ratenart
 
@@ -411,12 +492,6 @@ export function monthWhen(incomeDay: number | null, offset: number): string {
   return `am ${monthPayDay(incomeDay, offset)}. des Monats`;
 }
 
-/** "14 Tage nach Eingang", "1 Tag nach Eingang" bzw. "am Tag des Eingangs" */
-export function offsetLabel(offset: number): string {
-  if (offset === 0) return 'am Tag des Eingangs';
-  return `${offset} ${offset === 1 ? 'Tag' : 'Tage'} nach Eingang`;
-}
-
 /**
  * Wählbare Tage für die Monatsrate innerhalb des 30-Tage-Zeitraums, nach Kalendertag sortiert
  * (startet beim 1.). Kommt ein Tag doppelt vor (kurzer Monat), zählt der frühere Termin.
@@ -424,7 +499,7 @@ export function offsetLabel(offset: number): string {
 export function monthDayOptions(incomeDay: number | null, today = new Date()): { offset: number; day: number }[] {
   const start = nextIncomeDate(incomeDay ?? 1, today);
   const byDay = new Map<number, number>();
-  for (let offset = 0; offset < PERIOD_DAYS; offset++) {
+  for (let offset = 0; offset < periodDays(start, incomeDay ?? 1); offset++) {
     const day = addDays(start, offset).getDate();
     if (!byDay.has(day)) byDay.set(day, offset);
   }

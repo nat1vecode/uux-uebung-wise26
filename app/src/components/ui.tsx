@@ -28,13 +28,9 @@ export function Logo({ onSecret, small = false }: { onSecret?: () => void; small
     }
   };
   return (
-    <div className={`logo ${small ? 'logo-small' : ''}`} onClick={handle} aria-label="Vault">
-      <svg viewBox="0 0 64 64" aria-hidden="true">
-        <rect width="64" height="64" rx="18" fill="var(--logo-bg)" />
-        <circle cx="32" cy="32" r="15" fill="none" stroke="var(--accent)" strokeWidth="5" />
-        <circle cx="32" cy="32" r="4" fill="var(--accent)" />
-      </svg>
-      <span>Vault</span>
+    // Wortmarke wie im Vault-Projekt (Shrikhand, lokal eingebunden)
+    <div className={`wordmark ${small ? 'wordmark-small' : ''}`} onClick={handle}>
+      Vault
     </div>
   );
 }
@@ -433,12 +429,76 @@ export function LockIcon() {
   );
 }
 
-export function KeyIcon() {
+/** Einfaches Linien-Symbol (24er Raster, Strichstärke 2). */
+function StrokeIcon({ d, className = 'inline-icon' }: { d: string; className?: string }) {
   return (
-    <svg className="inline-icon" viewBox="0 0 24 24" aria-hidden="true">
-      <circle cx="8" cy="12" r="4" fill="none" stroke="currentColor" strokeWidth="2" />
-      <path d="M12 12h9M18 12v3M21 12v2" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
+    <svg className={className} viewBox="0 0 24 24" aria-hidden="true">
+      <path d={d} fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
     </svg>
+  );
+}
+
+/** Offenes Schloss: Freigabe eines gesperrten Topfs */
+export const UnlockIcon = () => <StrokeIcon d="M5 11h14v9H5zM8 11V8a4 4 0 017.7-1.5" />;
+/** Person mit Haken: Vertrauensperson mit Freigaberechten */
+export const TrustIcon = () => <StrokeIcon d="M9 11a4 4 0 100-8 4 4 0 000 8zM2 21v-1a6 6 0 016-6h2M15 18l2 2 4-4" />;
+export const PlusIcon = () => <StrokeIcon d="M12 5v14M5 12h14" />;
+export const ClockIcon = () => <StrokeIcon d="M12 21a9 9 0 100-18 9 9 0 000 18zM12 7v5l3 2" />;
+/** Pfeil nach unten in eine Ablage: Geld kommt bei dir an */
+export const PayoutIcon = () => <StrokeIcon d="M12 4v10M8 10l4 4 4-4M4 16v3h16v-3" />;
+export const MailIcon = () => <StrokeIcon d="M3 6h18v12H3zM3 7l9 6 9-6" />;
+export const CheckIcon = () => <StrokeIcon d="M5 12l5 5 9-10" />;
+/** Pfeil nach rechts: Geld geht auf dein Vault-Konto */
+export const ArrowRightIcon = () => <StrokeIcon d="M5 12h14M13 6l6 6-6 6" />;
+
+/** "Anpassen" mit Stift-Icon oben rechts an einer Karte; klappt den Bearbeitungsbereich auf und zu. */
+export function AdjustButton({
+  open,
+  controls,
+  ariaLabel,
+  onClick,
+  className = '',
+}: {
+  open: boolean;
+  controls: string;
+  ariaLabel: string;
+  onClick: () => void;
+  className?: string;
+}) {
+  return (
+    <button
+      className={`adjust-btn ${className} ${open ? 'active' : ''}`}
+      aria-expanded={open}
+      aria-controls={controls}
+      aria-label={ariaLabel}
+      onClick={onClick}
+    >
+      <PencilIcon />
+      Anpassen
+    </button>
+  );
+}
+
+/** Segment-Tabs innerhalb einer Karte */
+export function Tabs<T extends string>({
+  tabs,
+  value,
+  onChange,
+  label,
+}: {
+  tabs: { id: T; label: string }[];
+  value: T;
+  onChange: (id: T) => void;
+  label: string;
+}) {
+  return (
+    <div className="seg-tabs" role="tablist" aria-label={label}>
+      {tabs.map((t) => (
+        <button key={t.id} role="tab" aria-selected={value === t.id} className={value === t.id ? 'active' : ''} onClick={() => onChange(t.id)}>
+          {t.label}
+        </button>
+      ))}
+    </div>
   );
 }
 

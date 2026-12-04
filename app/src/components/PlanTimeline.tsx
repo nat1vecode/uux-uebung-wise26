@@ -6,15 +6,15 @@ import {
   isOnTop,
   PART_LABEL,
   partWhen,
-  PERIOD_DAYS,
   summarizeParts,
   type Payout,
   type Plan,
 } from '../lib/plan';
 import type { SetupData } from '../lib/types';
-import { LockIcon } from './ui';
+import { ClockIcon, LockIcon } from './ui';
 
-const COLLAPSED = 7;
+/** Sichtbare Auszahlungen, bevor die Liste mit einer angeschnittenen weiteren ausblendet */
+const COLLAPSED = 3;
 
 /** Übersicht je Ratenart: z. B. "Tagesrate · jeden Tag · 30 × 7,50 €". */
 export function PartSummaryCard({ payouts, data }: { payouts: Payout[]; data: SetupData }) {
@@ -29,10 +29,7 @@ export function PartSummaryCard({ payouts, data }: { payouts: Payout[]; data: Se
             {isOnTop(p.kind, data.cycle) && <strong className="on-top">zusätzlich </strong>}
             {partWhen(p.kind, data)}
           </span>
-          <span className="part-amount payout">
-            {p.min === p.max ? '' : 'ca. '}
-            {euro(p.max)}
-          </span>
+          <span className={`part-amount amt-${p.kind}`}>{euro(p.max)}</span>
         </div>
       ))}
     </div>
@@ -42,36 +39,48 @@ export function PartSummaryCard({ payouts, data }: { payouts: Payout[]; data: Se
 /** Liste der Auszahlungstermine, je Tag zusammengefasst. */
 export function PayoutList({ payouts, numbered = true }: { payouts: Payout[]; numbered?: boolean }) {
   const [showAll, setShowAll] = useState(false);
-  const visible = showAll ? payouts : payouts.slice(0, COLLAPSED);
-  const hidden = payouts.length - visible.length;
+  // Eine weitere Auszahlung halb anzeigen und weich ausblenden: zeigt, dass es weitergeht
+  const collapsed = !showAll && payouts.length > COLLAPSED + 1;
+  const visible = collapsed ? payouts.slice(0, COLLAPSED + 1) : payouts;
   return (
     <>
-      {visible.map((p, i) => (
-        <div className="tl-item" key={p.date.toISOString()}>
-          <div className="tl-dot tl-dot-payout" />
-          <div className="tl-body tl-payout">
-            <div>
-              <div className="tl-date">
-                {fmtDate(p.date)}
-                {numbered && <span className="tl-index"> · Auszahlung {i + 1}</span>}
+      {visible.map((p, i) => {
+        const peek = collapsed && i === COLLAPSED;
+        const item = (
+          <div className="tl-item" key={p.date.toISOString()}>
+            <div className="tl-dot tl-dot-payout" />
+            <div className="tl-body tl-payout">
+              <div>
+                <div className="tl-date">
+                  {fmtDate(p.date)}
+                  {numbered && <span className="tl-index"> · Auszahlung {i + 1}</span>}
+                </div>
+                <div className="tl-parts">
+                  {p.parts.map((part, j) => (
+                    <span key={part.kind} className="tl-part">
+                      {j > 0 && <span className="tl-plus">+</span>}
+                      <span className={`part-tag part-${part.kind}`}>{PART_LABEL[part.kind]}</span>
+                      <span className={`amt-${part.kind}`}>{euro(part.amount)}</span>
+                    </span>
+                  ))}
+                </div>
               </div>
-              <div className="tl-parts">
-                {p.parts.map((part, j) => (
-                  <span key={part.kind} className="tl-part">
-                    {j > 0 && <span className="tl-plus">+</span>}
-                    <span className={`part-tag part-${part.kind}`}>{PART_LABEL[part.kind]}</span>
-                    <span className="payout">{euro(part.amount)}</span>
-                  </span>
-                ))}
-              </div>
+              <div className="tl-amount payout">+{euro(p.amount)}</div>
             </div>
-            <div className="tl-amount payout">+{euro(p.amount)}</div>
           </div>
-        </div>
-      ))}
-      {hidden > 0 && (
-        <button className="btn btn-link" onClick={() => setShowAll(true)}>
-          Alle {payouts.length} Auszahlungstage anzeigen
+        );
+        // vollständig gebaut, aber nur die obere Hälfte sichtbar
+        return peek ? (
+          <div className="tl-peek" key={p.date.toISOString()} aria-hidden="true">
+            {item}
+          </div>
+        ) : (
+          item
+        );
+      })}
+      {collapsed && (
+        <button className="see-all" onClick={() => setShowAll(true)}>
+          Alle anzeigen
         </button>
       )}
     </>
@@ -120,19 +129,28 @@ export function PlanTimeline({ plan, data }: { plan: Plan; data: SetupData }) {
 
       <PartSummaryCard payouts={plan.payouts} data={data} />
 
-      <h2 className="tl-heading">Geplante Auszahlung</h2>
-      <PayoutList payouts={plan.payouts} />
+      {/* liegt in der Zukunft: ausgegraut, mit Uhr */}
+      <div className="tl-future">
+        <h2 className="tl-heading">
+          <ClockIcon />
+          Geplante Auszahlung
+        </h2>
+        <p className="tl-future-note">Noch nicht ausgezahlt. So läuft es ab deinem ersten Eingang.</p>
+        <PayoutList payouts={plan.payouts} />
+      </div>
 
       <div className="check-sum">
-        <span className="check-ok" aria-hidden="true">✓</span>
+        <span className="check-ok" aria-hidden="true">
+          ✓
+        </span>
         <span>
           Alle Auszahlungen ergeben zusammen <strong className="payout">{euro(payoutSum)}</strong> = dein Alltagsbudget.
         </span>
       </div>
       <p className="muted small">
-        Du kannst beliebige Beträge einzahlen. Bei mehr oder weniger Geld ändern sich alle Beträge im gleichen Verhältnis.
-        Jeder neue Eingang wird ab seinem Eingangstag wieder auf {PERIOD_DAYS} Tage verteilt, dein Plan verlängert sich so
-        automatisch.
+        Der Plan gilt jeweils vom Geldeingang am {data.incomeDay}. bis zum nächsten. Zahlst du zusätzlich Geld ein, wird
+        es ab dem nächsten Geldeingang mit ausgezahlt. Bei mehr oder weniger Geld ändern sich alle Beträge im gleichen
+        Verhältnis.
       </p>
     </div>
   );

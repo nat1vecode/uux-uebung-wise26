@@ -15,7 +15,6 @@ export const SCENARIO = {
     { name: 'Fitnessstudio', amount: 2_500 },
     { name: 'Streaming-Abo', amount: 1_000 },
   ],
-  trustedName: 'Lena Schmidt',
   trustedContact: 'lena.schmidt@example.com',
 };
 
@@ -25,7 +24,7 @@ export const SCENARIO_TEXT = [
   'Stell dir vor, du studierst und möchtest dein Geld für den Monat besser einteilen. Dafür richtest du die App Vault ein.',
   'Jeden Monat kommen am 1. insgesamt 900 € auf deinem Konto an (von deinen Eltern und aus deinem Minijob).',
   'Davon gehen jeden Monat feste Kosten ab: Miete 400 €, Strom 30 €, Gas 20 €, Fitnessstudio 25 € und ein Streaming-Abo für 10 €.',
-  'Als Vertrauensperson möchtest du deine Mitbewohnerin Lena Schmidt einladen (E-Mail: lena.schmidt@example.com).',
+  'Als Vertrauensperson möchtest du deine Mitbewohnerin Lena eintragen (E-Mail: lena.schmidt@example.com).',
   'Aufgabe: Richte Vault so ein, dass es zu deiner Situation passt. Wenn du fertig bist, sag kurz Bescheid.',
 ];
 
@@ -46,7 +45,7 @@ export function checkScenario(d: SetupData | undefined): Criterion[] {
     { label: 'Auszahlungsplan geprüft', ok: d.planChecked },
     {
       label: 'Vertrauensperson eingetragen',
-      ok: d.trustedName.trim().length > 0 && d.trustedContact.trim().length > 0,
+      ok: d.trustedContact.trim().length > 0,
     },
     { label: 'Einrichtung bestätigt', ok: d.completed },
   ];

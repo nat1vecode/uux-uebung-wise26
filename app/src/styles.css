@@ -1,3 +1,12 @@
+/* Wortmarke „Vault“ (Shrikhand, SIL Open Font License; nur die Buchstaben V, a, u, l, t) */
+@font-face {
+  font-family: 'Shrikhand';
+  font-style: normal;
+  font-weight: 400;
+  font-display: block;
+  src: url('./assets/shrikhand-vault.woff2') format('woff2');
+}
+
 :root {
   color-scheme: dark;
   /* Neo-Banking, dunkel: schwarzer Grund, gläserne Flächen, ein kühler Akzent */
@@ -21,6 +30,8 @@
   --logo-bg: #1c1c20;
   /* Topf-Farben (dataviz-Validator, dunkel auf #141416: alle Prüfungen bestanden) */
   --budget: #22a874;
+  /* noch nicht ausgezahlt */
+  --pending: #ff9f43;
   --reserve: #3d86f0;
   --custom: #e8702a;
   --danger: #ff6b6b;
@@ -536,10 +547,11 @@ select {
 
 /* Sperr-Hinweis vor dem Abschluss: transparentes Rot, damit er auffällt */
 .checkbox-footer {
+  align-items: center; /* Häkchen mittig zum Text */
   /* rote Tönung über dunklem, halbdurchsichtigem Grund: bleibt transparent, aber lesbar */
-  background: linear-gradient(rgb(255 107 107 / 0.14), rgb(255 107 107 / 0.14)), rgb(16 6 6 / 0.6);
+  background: linear-gradient(rgb(255 107 107 / 0.14), rgb(255 107 107 / 0.14)), rgb(16 6 6 / 0.92);
   border: 1px solid rgb(255 107 107 / 0.38);
-  color: #ffe3e3;
+  color: #ff9d9d;
   border-radius: 18px;
   backdrop-filter: var(--blur);
   -webkit-backdrop-filter: var(--blur);
@@ -556,7 +568,27 @@ select {
 }
 
 .checkbox-footer input {
-  accent-color: var(--danger);
+  appearance: none;
+  -webkit-appearance: none;
+  width: 24px;
+  height: 24px;
+  margin: 0;
+  border: 2px solid var(--danger);
+  border-radius: 8px;
+  background: transparent;
+  cursor: pointer;
+  transition: background 0.2s ease;
+}
+
+.checkbox-footer input:checked {
+  background: var(--danger)
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M5 12.5l4.5 4.5L19 7.5' fill='none' stroke='%23fff' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E")
+    center / 16px no-repeat;
+}
+
+.checkbox-footer input:focus-visible {
+  outline: 2px solid #fff;
+  outline-offset: 2px;
 }
 
 /* ----------------------------------------------------------- Karten / Listen */
@@ -701,29 +733,18 @@ select {
   gap: 20px;
 }
 
-.logo {
-  display: inline-flex;
-  align-items: center;
-  gap: 10px;
-  font-weight: 800;
-  font-size: 1.3rem;
-  color: var(--brand);
+.wordmark {
+  font-family: Shrikhand, var(--font, system-ui);
+  font-size: 44px;
+  font-weight: 400;
+  line-height: 1.15;
+  color: var(--text);
   user-select: none;
   -webkit-user-select: none;
 }
 
-.logo svg {
-  width: 44px;
-  height: 44px;
-}
-
-.logo-small svg {
-  width: 32px;
-  height: 32px;
-}
-
-.logo-small {
-  font-size: 1.1rem;
+.wordmark-small {
+  font-size: 30px;
 }
 
 .hero-title {
@@ -761,16 +782,14 @@ select {
   height: 36px;
   flex: none;
   border-radius: 50%;
-  background: var(--glass-strong);
-  color: var(--accent);
+  /* weiße Bubble, die Zahl ist ausgestanzt: Schwarz wird durch "screen" zum Hintergrund dahinter */
+  background: #fff;
+  color: #000;
+  mix-blend-mode: screen;
   display: grid;
   place-items: center;
-  font-weight: 700;
-}
-
-.how-num .inline-icon {
-  width: 18px;
-  height: 18px;
+  font-weight: 800;
+  font-size: 1.05rem;
 }
 
 /* ----------------------------------------------------------- Töpfe / Aufteilung */
@@ -1053,7 +1072,6 @@ select {
   color: var(--muted);
 }
 
-
 /* ----------------------------------------------------------- Zyklus */
 
 .options {
@@ -1329,7 +1347,25 @@ select {
 }
 
 .tl-heading {
-  margin: 4px 0 10px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 4px 0 2px;
+}
+
+/* geplante Auszahlungen liegen in der Zukunft: ausgegraut */
+.tl-future .tl-heading {
+  color: var(--muted);
+}
+
+.tl-future-note {
+  margin: 0 0 10px;
+  font-size: 0.85rem;
+  color: var(--muted);
+}
+
+.tl-future .tl-item {
+  opacity: 0.55;
 }
 
 .tl-split {
@@ -1386,41 +1422,6 @@ select {
 }
 
 /* ----------------------------------------------------------- Vertrauensperson */
-
-.keys {
-  flex-direction: row;
-  align-items: center;
-  justify-content: space-between;
-  gap: 6px;
-}
-
-.key {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 4px;
-  font-size: 0.78rem;
-  color: var(--muted);
-  text-align: center;
-  flex: 1;
-  min-width: 0;
-  overflow-wrap: anywhere;
-}
-
-.key .inline-icon {
-  width: 28px;
-  height: 28px;
-  color: var(--brand);
-}
-
-.key-other .inline-icon {
-  color: var(--custom);
-}
-
-.plus {
-  font-weight: 700;
-  color: var(--muted);
-}
 
 /* ----------------------------------------------------------- Zusammenfassung */
 
@@ -1543,31 +1544,6 @@ select {
   font-weight: 600;
 }
 
-.hero-foot {
-  display: flex;
-  gap: 10px;
-  margin-top: 22px;
-}
-
-.hero-foot div {
-  flex: 1;
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  padding: 12px 14px;
-  border-radius: 20px;
-  background: var(--glass);
-  border: 1px solid var(--glass-border);
-  backdrop-filter: var(--blur);
-  -webkit-backdrop-filter: var(--blur);
-  text-align: left;
-}
-
-.hero-foot span {
-  font-size: 0.78rem;
-  color: var(--muted);
-}
-
 .notice {
   display: flex;
   gap: 10px;
@@ -1588,12 +1564,6 @@ select {
   flex-direction: row;
   align-items: center;
   gap: 12px;
-}
-
-.trusted-card .inline-icon {
-  width: 26px;
-  height: 26px;
-  color: var(--custom);
 }
 
 .trusted-card div {
@@ -1946,25 +1916,6 @@ select {
   border-color: rgb(61 220 151 / 0.25);
 }
 
-.deposit-row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  padding: 8px 0;
-  border-bottom: 1px solid var(--line);
-}
-
-.deposit-row > div {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-}
-
-.deposit-row .inline-icon {
-  color: var(--muted);
-}
-
 .deposit-form {
   display: flex;
   flex-direction: column;
@@ -1983,4 +1934,412 @@ select {
 
 .summary-note {
   padding: 4px 16px 12px;
+}
+
+/* ----------------------------------------------------------- Ausgleichswert (Alltagsbudget, Tagesrate) */
+
+/* bewusst kein Topf und kein Regler: Fläche, die sich nach ihrem Anteil von links grün füllt (--fill) */
+.rest-panel {
+  position: relative;
+  overflow: hidden;
+  isolation: isolate;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 14px 16px;
+  border-radius: 18px;
+  background: var(--glass);
+  border: 1px solid var(--glass-border);
+}
+
+.rest-panel::before {
+  content: '';
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: var(--fill, 0%);
+  background: rgb(34 168 116 / 0.28);
+  z-index: -1;
+  transition: width 0.35s var(--ease-out);
+}
+
+.rest-panel-text {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.rest-panel-text span,
+.rest-panel-value span:last-child {
+  font-size: 0.82rem;
+  color: var(--muted);
+}
+
+.rest-panel-value {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  text-align: right;
+}
+
+.rest-panel-value .payout {
+  font-size: 1.15rem;
+}
+
+/* ----------------------------------------------------------- Vertrauensperson: Ablauf einer Freigabe */
+
+.release-flow {
+  list-style: none;
+  margin: 0;
+  gap: 12px;
+}
+
+.release-flow li {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  font-size: 0.92rem;
+}
+
+.release-flow-icon {
+  flex: none;
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  background: var(--glass-strong);
+}
+
+.release-flow-icon .inline-icon {
+  width: 20px;
+  height: 20px;
+}
+
+/* ----------------------------------------------------------- Übersicht */
+
+
+/* Liste wie Umsätze: Kopf, Zeilen, „Alle anzeigen“ zentriert unten */
+.list-card {
+  gap: 0;
+  padding-bottom: 6px;
+}
+
+.list-card > h2 {
+  margin-bottom: 6px;
+}
+
+.list-card > .help-text {
+  margin: 0 0 8px;
+}
+
+/* angeschnittene Auszahlung unter der gekürzten Liste (Schritt 5) */
+.tl-peek {
+  height: 46px; /* etwa die halbe Höhe einer Auszahlung */
+  overflow: hidden;
+  pointer-events: none;
+  -webkit-mask-image: linear-gradient(to bottom, #000 0%, transparent 100%);
+  mask-image: linear-gradient(to bottom, #000 0%, transparent 100%);
+}
+
+.see-all {
+  display: block;
+  width: 100%;
+  align-self: stretch;
+  margin-top: 4px;
+  padding: 14px 0 10px;
+  background: none;
+  border: none;
+  color: var(--text);
+  font-weight: 600;
+  font-size: 0.95rem;
+  text-align: center;
+  cursor: pointer;
+}
+
+.tx-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 0;
+}
+
+.tx-icon {
+  flex: none;
+  width: 42px;
+  height: 42px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  background: var(--glass-strong);
+  color: var(--text);
+}
+
+.tx-icon .inline-icon {
+  width: 20px;
+  height: 20px;
+}
+
+.tx-text {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.tx-text strong {
+  font-weight: 600;
+}
+
+.tx-text span {
+  font-size: 0.82rem;
+  color: var(--muted);
+}
+
+.tx-right {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 2px;
+  text-align: right;
+}
+
+.tx-amount {
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.tx-amount-pending {
+  color: var(--muted);
+}
+
+.tx-status {
+  font-size: 0.75rem;
+  font-weight: 600;
+}
+
+.tx-status-ausgezahlt {
+  color: var(--payout);
+}
+
+.tx-status-ausstehend {
+  color: var(--muted);
+}
+
+/* geplant / ausstehend: ausgegraut */
+.tx-muted .tx-icon {
+  background: var(--glass);
+  color: var(--muted);
+}
+
+.tx-muted .tx-text strong {
+  color: var(--muted);
+}
+
+.seg-tabs {
+  display: flex;
+  gap: 4px;
+  padding: 4px;
+  margin: 2px 0 6px;
+  border-radius: 99px;
+  background: var(--glass);
+}
+
+.seg-tabs button {
+  flex: 1;
+  min-height: 36px;
+  border: none;
+  border-radius: 99px;
+  background: transparent;
+  color: var(--muted);
+  font-weight: 600;
+  font-size: 0.88rem;
+  cursor: pointer;
+  transition: background 0.25s ease, color 0.25s ease;
+}
+
+.seg-tabs button.active {
+  background: var(--glass-strong);
+  color: var(--text);
+}
+
+.tab-empty {
+  padding: 10px 0;
+}
+
+/* Töpfe in der Übersicht */
+.pot-card {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px 0;
+}
+
+.pot-card + .pot-card {
+  border-top: 1px solid var(--line);
+}
+
+.pot-card-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.pot-balance {
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.pot-card-actions {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.pot-card-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding-top: 4px;
+}
+
+.pot-card .pot-actions {
+  margin-top: 0;
+}
+
+.adjust-btn:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.release-pending {
+  display: flex;
+  gap: 10px;
+  padding: 12px 14px;
+  border-radius: 16px;
+  background: rgb(255 159 67 / 0.1);
+  border: 1px solid rgb(255 159 67 / 0.3);
+  font-size: 0.88rem;
+  line-height: 1.4;
+}
+
+.release-pending > .inline-icon {
+  flex: none;
+  margin-top: 2px;
+  color: var(--pending);
+}
+
+.release-pending > div {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.release-pending span {
+  color: var(--muted);
+}
+
+.release-pending-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.btn-chip {
+  min-height: 34px;
+  padding: 0 14px;
+  border-radius: 99px;
+  border: none;
+  background: #fff;
+  color: #000;
+  font-weight: 600;
+  font-size: 0.82rem;
+  cursor: pointer;
+}
+
+.btn-chip-ghost {
+  background: var(--glass-strong);
+  color: var(--text);
+}
+
+.trusted-card .tx-icon {
+  color: var(--text);
+}
+
+/* Zurücksetzen ganz unten */
+.reset-zone {
+  margin-top: 12px;
+}
+
+.btn-danger-text {
+  color: var(--danger);
+}
+
+.btn-danger {
+  background: var(--danger);
+  color: #fff;
+}
+
+.reset-card {
+  gap: 4px;
+}
+
+/* ----------------------------------------------------------- Beträge je Rate in der Ratenfarbe */
+
+.amt-tag,
+.amt-woche,
+.amt-monat {
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.amt-tag {
+  color: var(--payout);
+}
+
+.amt-woche {
+  color: #7aa9ff;
+}
+
+.amt-monat {
+  color: #ff9a5c;
+}
+
+/* ----------------------------------------------------------- Zahlungseinstellungen */
+
+.card-subhead {
+  margin: 18px 0 4px;
+  padding-top: 16px;
+  border-top: 1px solid var(--line);
+  font-size: 1rem;
+}
+
+.payment-editor {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding-top: 6px;
+}
+
+.payment-editor .btn-link {
+  align-self: flex-start;
+}
+
+.demo-box {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 10px;
+  padding-top: 12px;
+  border-top: 1px dashed var(--line);
+}
+
+.release-btn {
+  align-self: flex-start;
 }

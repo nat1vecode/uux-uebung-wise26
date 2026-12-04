@@ -1,4 +1,4 @@
-import { KeyIcon, LockIcon, Logo } from '../components/ui';
+import { Logo } from '../components/ui';
 import { testlog } from '../lib/testlog';
 import type { ScreenProps } from './types';
 
@@ -22,21 +22,17 @@ export function Welcome({ go, openTestleitung }: ScreenProps) {
             </div>
           </li>
           <li>
-            <span className="how-num">
-              <LockIcon />
-            </span>
+            <span className="how-num">2</span>
             <div>
               <strong>Vault sperrt den Rest.</strong>
               <span>Du bekommst ihn nach und nach ausgezahlt: täglich, wöchentlich oder beides.</span>
             </div>
           </li>
           <li>
-            <span className="how-num">
-              <KeyIcon />
-            </span>
+            <span className="how-num">3</span>
             <div>
-              <strong>Früher ran nur mit zweitem Schlüssel.</strong>
-              <span>Eine Vertrauensperson muss zustimmen.</span>
+              <strong>Früher ran nur mit Freigabe.</strong>
+              <span>Deine Vertrauensperson stimmt per Link zu.</span>
             </div>
           </li>
         </ol>
@@ -52,7 +48,6 @@ export function Welcome({ go, openTestleitung }: ScreenProps) {
         >
           Einrichtung starten
         </button>
-        <p className="muted small center">Dauert etwa 3 Minuten · Prototyp, es fließt kein echtes Geld</p>
       </footer>
     </div>
   );

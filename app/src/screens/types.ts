@@ -5,4 +5,6 @@ export interface ScreenProps {
   update: (patch: Partial<SetupData>) => void;
   go: (path: string) => void;
   openTestleitung: () => void;
+  /** Alle Daten der Web-App löschen (nur Übersicht) */
+  resetSetup?: () => void;
 }

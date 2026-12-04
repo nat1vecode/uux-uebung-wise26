@@ -95,8 +95,8 @@ export function Testleitung({ go, resetSetup }: Props) {
           <section className="card">
             <h2>Neue Sitzung</h2>
             <p className="help-text">
-              Setzt die App zurück und startet die Messung. Die Zeit für Z1 läuft ab „Einrichtung starten“ bis „Plan stimmt
-              so“ (Task 1.5).
+              Setzt die App zurück und startet die Messung. Die Zeit für Z1 läuft ab „Einrichtung starten“ bis „Fortfahren“ in
+              Schritt 5 (Task 1.5). Ziel: höchstens 300 Sekunden.
             </p>
             <div className="list-row">
               <input
@@ -128,8 +128,8 @@ export function Testleitung({ go, resetSetup }: Props) {
           <Goal
             label="Z1 Median Time on Task"
             value={fmtSec(z1Median == null ? null : Math.round(z1Median))}
-            target="≤ 3:00 min"
-            ok={z1Median == null ? null : z1Median <= 180}
+            target="≤ 5:00 min"
+            ok={z1Median == null ? null : z1Median <= 300}
           />
           <Goal
             label="Z2 Erfolgsquote"

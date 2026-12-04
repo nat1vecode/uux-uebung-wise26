@@ -1,6 +1,19 @@
-import { useState, type ReactNode } from 'react';
+import { useState, type CSSProperties, type ReactNode } from 'react';
+import { FundingChoice } from '../components/Funding';
 import { PlanTimeline } from '../components/PlanTimeline';
-import { Collapse, DetentSlider, Info, PencilIcon, KeyIcon, LockIcon, MoneyInput, Row, StepLayout } from '../components/ui';
+import {
+  AdjustButton,
+  CheckIcon,
+  Collapse,
+  DetentSlider,
+  Info,
+  MailIcon,
+  PencilIcon,
+  Row,
+  StepLayout,
+  UnlockIcon,
+  MoneyInput,
+} from '../components/ui';
 import { euro } from '../lib/money';
 import {
   buildPlan,
@@ -17,14 +30,14 @@ import {
   isOnTop,
   monthDayOptions,
   monthWhen,
-  offsetLabel,
   PART_LABEL,
   partWhen,
   pctOf,
-  PERIOD_DAYS,
-  ratesFor,
+  planRates,
+  potPct,
   shareOf,
   summarizeParts,
+  toIsoDate,
   validFixedCosts,
   withBudgetRest,
   withDailyRest,
@@ -57,7 +70,7 @@ export function StepIncome({ data, update, go }: ScreenProps) {
       title="Wie viel Geld bekommst du pro Monat?"
       lead="Zähl alles zusammen, was regelmäßig reinkommt, z. B. von den Eltern, BAföG oder Nebenjob."
       onBack={() => go('/')}
-      primary={{ label: 'Weiter', onClick: () => go('/einrichtung/2'), disabled: !stepComplete(1, data) }}
+      primary={{ label: 'Fortfahren', onClick: () => go('/einrichtung/2'), disabled: !stepComplete(1, data) }}
     >
       <MoneyInput
         id="income"
@@ -118,7 +131,7 @@ export function StepFixed({ data, update, go }: ScreenProps) {
       title="Welche festen Kosten hast du jeden Monat?"
       lead="Fixkosten zahlst du weiter wie bisher von deinem Girokonto. Vault braucht sie nur, um zu berechnen, was übrig bleibt."
       onBack={() => go('/einrichtung/1')}
-      primary={{ label: 'Weiter', onClick: () => go('/einrichtung/3'), disabled: !stepComplete(2, data) }}
+      primary={{ label: 'Fortfahren', onClick: () => go('/einrichtung/3'), disabled: !stepComplete(2, data) }}
       hint={hint}
     >
       <div className="chips" aria-label="Schnell hinzufügen">
@@ -195,6 +208,7 @@ export function StepSplit({ data, update, go }: ScreenProps) {
   const removePot = (id: string) => setPots(pots.filter((p) => p.id !== id));
   const addPot = (pot: Pot) => setPots([...pots, { ...pot, pct: Math.min(pot.pct, maxPotPct(pots, pot.id)) }]);
   const customCount = pots.filter((p) => p.kind === 'custom').length;
+  const locked = pots.filter((p) => p.kind !== 'budget');
   const missingPresets = PRESET_POTS.filter((preset) => preset.kind !== 'budget' && !hasPot(data, preset.kind));
 
   const hint = potsValid(data) ? undefined : 'Bitte gib jedem eigenen Topf einen Namen oder entferne ihn.';
@@ -210,7 +224,7 @@ export function StepSplit({ data, update, go }: ScreenProps) {
         </>
       }
       onBack={() => go('/einrichtung/2')}
-      primary={{ label: editing ? 'Weiter' : 'Vorschlag übernehmen', onClick: () => go('/einrichtung/4'), disabled: !valid }}
+      primary={{ label: editing ? 'Fortfahren' : 'Vorschlag übernehmen', onClick: () => go('/einrichtung/4'), disabled: !valid }}
       hint={hint}
     >
       <div className="split-bar" aria-hidden="true">
@@ -219,20 +233,30 @@ export function StepSplit({ data, update, go }: ScreenProps) {
         ))}
       </div>
 
+      {/* Alltagsbudget ist kein Topf: Es bekommt, was übrig bleibt, und lässt sich nicht direkt einstellen. */}
+      <RestPanel
+        title="Alltagsbudget"
+        text="Bekommt automatisch, was nach deinen gesperrten Töpfen übrig bleibt. Wird dir in Raten ausgezahlt."
+        amount={euro(dailyBudget(data))}
+        sub={`${fmtPct(potPct(data, 'budget'))} pro Monat`}
+        fill={potPct(data, 'budget')}
+      />
+
       <div className="card">
         <div className="card-head">
-          <h2>Deine Töpfe pro Monat</h2>
+          <h2>Gesperrte Töpfe</h2>
           <AdjustButton
             open={editing}
             controls="split-edit"
-            ariaLabel="Aufteilung anpassen"
+            ariaLabel="Gesperrte Töpfe anpassen"
             onClick={() => setEditing((e) => !e)}
           />
         </div>
 
         <div id="split-edit">
           <Collapse open={!editing}>
-            {pots.map((p) => (
+            {locked.length === 0 && <p className="help-text">Keine gesperrten Töpfe: Alles geht in dein Alltagsbudget.</p>}
+            {locked.map((p) => (
               <div className="pot" key={p.id}>
                 <span className="pot-dot" style={{ background: p.color }} />
                 <div className="pot-text">
@@ -241,13 +265,13 @@ export function StepSplit({ data, update, go }: ScreenProps) {
                 </div>
                 <span className="pot-amount">
                   {fmtPct(p.pct)}
-                  <small className={p.kind === 'budget' ? 'payout' : ''}>{euro(pctOf(free, p.pct))}</small>
+                  <small>{euro(pctOf(free, p.pct))}</small>
                 </span>
               </div>
             ))}
           </Collapse>
           <Collapse open={editing}>
-            {pots.map((p) => (
+            {locked.map((p) => (
               <PotEditor
                 key={p.id}
                 pot={p}
@@ -288,24 +312,59 @@ export function StepSplit({ data, update, go }: ScreenProps) {
 }
 
 /**
- * Ein Topf im Bearbeiten-Modus. Rücklagen und eigene Töpfe: Regler in 1-%-Schritten mit Rastung bei 10 % (bis zum
- * Anteil, den das Alltagsbudget hergibt) und Entfernen. Alltagsbudget: nur Anzeige, es bekommt den Rest.
+ * Fläche für den Ausgleichswert (Alltagsbudget, Tagesrate): bewusst kein Topf und kein Regler, damit niemand
+ * versucht, ihn direkt zu verstellen. Er ergibt sich aus den anderen Werten.
  */
-function PotEditor({
+function RestPanel({
+  title,
+  text,
+  amount,
+  sub,
+  fill,
+}: {
+  title: string;
+  text?: string;
+  amount: string;
+  sub?: string;
+  /** Anteil in Prozent: so weit ist die Fläche von links grün gefüllt */
+  fill: number;
+}) {
+  return (
+    <div className="rest-panel" style={{ '--fill': `${fill}%` } as CSSProperties}>
+      <div className="rest-panel-text">
+        <strong>{title}</strong>
+        {text && <span>{text}</span>}
+      </div>
+      <div className="rest-panel-value">
+        <span className="payout">{amount}</span>
+        {sub && <span>{sub}</span>}
+      </div>
+    </div>
+  );
+}
+
+/**
+ * Ein gesperrter Topf im Bearbeiten-Modus (Rücklagen, eigene Töpfe): Regler in 1-%-Schritten mit Rastung bei 10 %
+ * (bis zum Anteil, den das Alltagsbudget hergibt) und Entfernen.
+ */
+export function PotEditor({
   pot,
   free,
   max,
   onChange,
   onRemove,
+  footNote,
 }: {
   pot: Pot;
-  free: number;
+  /** Monatsbetrag zum Umrechnen; ohne ihn wird kein Eurobetrag gezeigt */
+  free?: number;
   max: number;
   onChange: (patch: Partial<Pot>) => void;
-  onRemove: () => void;
+  /** ohne: kein Entfernen-Button (z. B. weil noch Geld im Topf ist) */
+  onRemove?: () => void;
+  footNote?: string;
 }) {
   const label = pot.name.trim() || 'Eigener Topf';
-  const isBudget = pot.kind === 'budget';
   return (
     <div className="pot-editor">
       <div className="pot-editor-head">
@@ -323,9 +382,7 @@ function PotEditor({
           <strong className="pot-editor-name">{pot.name}</strong>
         )}
         <span className="pot-editor-pct">{fmtPct(pot.pct)}</span>
-        {isBudget ? (
-          <span className="pot-editor-rest">Rest</span>
-        ) : (
+        {onRemove && (
           <button className="icon-btn icon-btn-small" onClick={onRemove} aria-label={`${label} entfernen`}>
             ×
           </button>
@@ -335,15 +392,17 @@ function PotEditor({
       <DetentSlider
         value={pot.pct}
         color={pot.color}
-        max={isBudget ? 100 : max}
+        max={max}
         label={`Anteil ${label}, höchstens ${max} Prozent`}
-        onChange={isBudget ? undefined : (pct) => onChange({ pct })}
+        onChange={(pct) => onChange({ pct })}
       />
       <div className="pot-editor-foot">
-        <span>{isBudget ? 'automatisch · wird dir ausgezahlt' : 'gesperrt'}</span>
-        <span>
-          = <span className={isBudget ? 'payout' : 'pot-editor-amount'}>{euro(pctOf(free, pot.pct))}</span> pro Monat
-        </span>
+        <span>{footNote ?? 'gesperrt'}</span>
+        {free != null && (
+          <span>
+            = <span className="pot-editor-amount">{euro(pctOf(free, pot.pct))}</span> pro Monat
+          </span>
+        )}
       </div>
     </div>
   );
@@ -356,34 +415,6 @@ const SHARE_KEYS = [
   { key: 'weeklyPct', kind: 'woche' },
   { key: 'monthlyPct', kind: 'monat' },
 ] as const;
-
-/** "Anpassen" mit Stift-Icon oben rechts an einer Karte; klappt den Bearbeitungsbereich auf und zu. */
-function AdjustButton({
-  open,
-  controls,
-  ariaLabel,
-  onClick,
-  className = '',
-}: {
-  open: boolean;
-  controls: string;
-  ariaLabel: string;
-  onClick: () => void;
-  className?: string;
-}) {
-  return (
-    <button
-      className={`adjust-btn ${className} ${open ? 'active' : ''}`}
-      aria-expanded={open}
-      aria-controls={controls}
-      aria-label={ariaLabel}
-      onClick={onClick}
-    >
-      <PencilIcon />
-      Anpassen
-    </button>
-  );
-}
 
 export function StepCycle({ data, update, go }: ScreenProps) {
   const budget = dailyBudget(data);
@@ -408,15 +439,12 @@ export function StepCycle({ data, update, go }: ScreenProps) {
       title="Wie möchtest du dein Geld bekommen?"
       lead={
         <>
-          Dein Alltagsbudget von <strong className="payout">{euro(budget)}</strong> wird gesperrt und ab jedem Eingang über{' '}
-          {PERIOD_DAYS} Tage auf dein Girokonto ausgezahlt.{' '}
-          <button className="btn-inline" onClick={() => go('/einrichtung/3')}>
-            Betrag ändern
-          </button>
+          Dein Alltagsbudget von <strong className="payout">{euro(budget)}</strong> wird gesperrt und ab jedem Geldeingang am{' '}
+          {data.incomeDay ?? 1}. bis zum nächsten auf dein Girokonto ausgezahlt.
         </>
       }
       onBack={() => go('/einrichtung/3')}
-      primary={{ label: 'Weiter', onClick: () => go('/einrichtung/5'), disabled: !stepComplete(4, data) }}
+      primary={{ label: 'Fortfahren', onClick: () => go('/einrichtung/5'), disabled: !stepComplete(4, data) }}
     >
       <div className="options" role="radiogroup" aria-label="Auszahlungsplan">
         {CYCLES.map((cycle) => {
@@ -436,9 +464,8 @@ export function StepCycle({ data, update, go }: ScreenProps) {
                   </strong>
                   {parts.map((p) => (
                     <span key={p.kind} className="option-line">
-                      <span className="payout">
+                      <span className={`amt-${p.kind}`}>
                         {isOnTop(p.kind, cycle) ? '+ ' : ''}
-                        {p.min === p.max ? '' : 'ca. '}
                         {euro(p.max)}
                       </span>{' '}
                       {isOnTop(p.kind, cycle) && <strong className="on-top">zusätzlich </strong>}
@@ -460,7 +487,13 @@ export function StepCycle({ data, update, go }: ScreenProps) {
                 <Collapse open={open} id={`edit-${cycle}`}>
                   <div className="option-editor">
                     {cycle === 'dynamisch' ? (
-                      <ShareEditor budget={budget} incomeDay={data.incomeDay} schedule={s} setSchedule={setSchedule} />
+                      <ShareEditor
+                        budget={budget}
+                        rates={planRates(data, 'dynamisch')}
+                        incomeDay={data.incomeDay}
+                        schedule={s}
+                        setSchedule={setSchedule}
+                      />
                     ) : (
                       <WeekdayField schedule={s} setSchedule={setSchedule} label="Auszahlung jeden" />
                     )}
@@ -475,8 +508,8 @@ export function StepCycle({ data, update, go }: ScreenProps) {
       <Info title="Was bedeutet dynamisch?">
         Du bekommst jeden Tag einen kleinen Betrag für den Alltag. <strong>Zusätzlich</strong> dazu gibt es einmal pro Woche
         etwas mehr, z. B. für den Wocheneinkauf oder das Wochenende, und {monthWhen(data.incomeDay, s.monthOffset)} einen größeren
-        Betrag für größere Ausgaben. Die Tagesrate läuft dabei immer weiter. So hast du immer etwas, aber nie alles auf einmal. Jeder Eingang
-        wird ab seinem Eingangstag auf {PERIOD_DAYS} Tage verteilt.
+        Betrag für größere Ausgaben. Die Tagesrate läuft dabei immer weiter. So hast du immer etwas, aber nie alles auf einmal. Der Plan
+        gilt jeweils vom Geldeingang am {data.incomeDay ?? 1}. bis zum nächsten.
       </Info>
     </StepLayout>
   );
@@ -515,41 +548,34 @@ const RATE_COLOR: Record<PartKind, string> = { tag: '#22a874', woche: '#3d86f0',
  */
 function ShareEditor({
   budget,
+  rates,
   incomeDay,
   schedule: s,
   setSchedule,
 }: {
   budget: number;
+  /** Betrag je Rate im ersten Plan */
+  rates: Record<PartKind, number>;
   incomeDay: number | null;
   schedule: Schedule;
   setSchedule: (patch: Partial<Schedule>) => void;
 }) {
-  const rates = ratesFor(budget, s);
-
   return (
     <div className="share-editor">
-      <p className="help-text">
-        Lege fest, welcher Anteil deines Alltagsbudgets als Wochen- und Monatsrate kommt. Beide bekommst du{' '}
-        <strong>zusätzlich</strong> zur Tagesrate. Die Tagesrate bekommt automatisch den Rest.
-      </p>
+      {/* Tagesrate ist der Ausgleich: kein Regler. Ihr Anteil füllt die Fläche von links grün. */}
+      <RestPanel title="Tagesrate" amount={euro(rates.tag)} sub="jeden Tag" fill={s.dailyPct} />
 
-      {SHARE_KEYS.map(({ key, kind }) => {
+      {SHARE_KEYS.filter(({ kind }) => kind !== 'tag').map(({ key, kind }) => {
         const pct = s[key];
         const total = Math.round((budget * pct) / 100);
         const none = pct < 0.05;
-        const isDaily = kind === 'tag';
-        const onTop = !isDaily;
-        const max = isDaily ? 100 : maxRatePct(s, key);
+        const max = maxRatePct(s, key);
         return (
           <div className="share-row" key={key}>
             <div className="share-head">
-              <span className={`part-tag part-${kind}`}>
-                {onTop ? '+ ' : ''}
-                {PART_LABEL[kind]}
-              </span>
+              <span className={`part-tag part-${kind}`}>+ {PART_LABEL[kind]}</span>
               <span className="share-pct">
                 <span className="pot-editor-pct">{fmtPct(pct)}</span>
-                {isDaily && <span className="pot-editor-rest">Rest</span>}
               </span>
             </div>
 
@@ -558,7 +584,7 @@ function ShareEditor({
               color={RATE_COLOR[kind]}
               max={max}
               label={`Anteil ${PART_LABEL[kind]}, höchstens ${max} Prozent`}
-              onChange={isDaily ? undefined : (v) => setSchedule({ [key]: v })}
+              onChange={(v) => setSchedule({ [key]: v })}
             />
 
             {none ? (
@@ -566,17 +592,12 @@ function ShareEditor({
             ) : (
               <div className="share-result">
                 <span>
-                  = <span className="payout">{onTop ? '+ ' : ''}{euro(rates[kind])}</span>{' '}
-                  {onTop && <strong className="on-top">zusätzlich </strong>}
-                  {kind === 'tag'
-                    ? 'jeden Tag'
-                    : kind === 'woche'
-                      ? `jeden ${WEEKDAYS[s.weekday]}`
-                      : monthWhen(incomeDay, s.monthOffset)}
+                  = <span className={`amt-${kind}`}>+ {euro(rates[kind])}</span> <strong className="on-top">zusätzlich </strong>
+                  {kind === 'woche' ? `jeden ${WEEKDAYS[s.weekday]}` : monthWhen(incomeDay, s.monthOffset)}
                 </span>
-                {kind !== 'monat' && (
+                {kind === 'woche' && (
                   <span className="share-total">
-                    insgesamt im Monat: <span className="payout">{euro(total)}</span>
+                    insgesamt im Monat: <span className={`amt-${kind}`}>{euro(total)}</span>
                   </span>
                 )}
               </div>
@@ -599,18 +620,12 @@ function ShareEditor({
                 </select>
               </div>
             )}
-            {!none && kind === 'monat' && (
-              <p className="help-text">
-                Gerechnet ab deinem Gehaltseingang am {incomeDay ?? 1}. Bei zusätzlichen Einzahlungen kommt die Monatsrate{' '}
-                {offsetLabel(s.monthOffset)}.
-              </p>
-            )}
           </div>
         );
       })}
 
       <div className="stepper-sum ok" role="status">
-        Zusammen <span className="payout">{euro(budget)}</span> werden dir ausgezahlt.
+        Insgesamt <span className="payout">{euro(budget)}</span> werden dir ausgezahlt.
       </div>
 
       <p className="help-text">
@@ -634,8 +649,7 @@ export function StepPlan({ data, update, go }: ScreenProps) {
       title="Prüfe deinen Auszahlungsplan"
       lead={
         <>
-          Rechenbeispiel: So wird ein Eingang von <strong>{euro(plan.deposit.amount)}</strong> ausgezahlt. Stimmen Beträge
-          und Termine?
+          So wird ein Eingang von <strong>{euro(plan.deposit.amount)}</strong> ausgezahlt. Stimmen Beträge und Termine?
         </>
       }
       onBack={() => go('/einrichtung/4')}
@@ -662,42 +676,34 @@ export function StepTrusted({ data, update, go }: ScreenProps) {
   return (
     <StepLayout
       step={6}
-      title="Wer ist dein zweiter Schlüssel?"
-      lead="Brauchst du Geld früher als geplant, muss eine Person deines Vertrauens zustimmen. So schützt du dich vor Impulskäufen und kommst im Notfall trotzdem an dein Geld."
+      title="Wer ist deine Vertrauensperson?"
+      lead="Deine Vertrauensperson hat Freigaberechte: Brauchst du Geld aus einem gesperrten Topf früher, fragst du in der App eine Freigabe an. Sie stimmt dann per Link zu. So schützt du dich vor Impulskäufen und kommst im Notfall trotzdem an dein Geld."
       onBack={() => go('/einrichtung/5')}
-      primary={{ label: 'Weiter', onClick: () => go('/einrichtung/7'), disabled: !stepComplete(6, data) }}
+      primary={{ label: 'Fortfahren', onClick: () => go('/einrichtung/7'), disabled: !stepComplete(6, data) }}
     >
-      <div className="keys card">
-        <div className="key">
-          <KeyIcon />
-          <span>Du</span>
-        </div>
-        <span className="plus">+</span>
-        <div className="key key-other">
-          <KeyIcon />
-          <span>{data.trustedName.trim() || 'Vertrauensperson'}</span>
-        </div>
-        <span className="plus">=</span>
-        <div className="key">
-          <LockIcon />
-          <span>Freigabe</span>
-        </div>
-      </div>
+      <ol className="release-flow card" aria-label="So funktioniert eine Freigabe">
+        <li>
+          <span className="release-flow-icon">
+            <UnlockIcon />
+          </span>
+          <span>Du fragst für einen Topf eine Freigabe an</span>
+        </li>
+        <li>
+          <span className="release-flow-icon">
+            <MailIcon />
+          </span>
+          <span>Deine Vertrauensperson bekommt einen Link per Mail oder SMS</span>
+        </li>
+        <li>
+          <span className="release-flow-icon">
+            <CheckIcon />
+          </span>
+          <span>Stimmt sie zu, wird das Geld an dich ausgezahlt</span>
+        </li>
+      </ol>
 
       <div className="field">
-        <label htmlFor="trustedName">Name</label>
-        <input
-          id="trustedName"
-          className="text-input"
-          type="text"
-          autoComplete="off"
-          placeholder="z. B. Alex Müller"
-          value={data.trustedName}
-          onChange={(e) => update({ trustedName: e.target.value })}
-        />
-      </div>
-      <div className="field">
-        <label htmlFor="trustedContact">E-Mail oder Handynummer</label>
+        <label htmlFor="trustedContact">E-Mail-Adresse oder Handynummer</label>
         <input
           id="trustedContact"
           className="text-input"
@@ -705,17 +711,17 @@ export function StepTrusted({ data, update, go }: ScreenProps) {
           inputMode="email"
           autoComplete="off"
           autoCapitalize="off"
-          placeholder="name@beispiel.de"
+          placeholder="name@beispiel.de oder 0151 …"
           value={data.trustedContact}
           onBlur={() => setTouched(true)}
           onChange={(e) => update({ trustedContact: e.target.value })}
         />
         {contactBad && <div className="error">Bitte eine gültige E-Mail-Adresse oder Handynummer eingeben.</div>}
-        <div className="help-text">Die Einladung wird verschickt, sobald du die Einrichtung abschließt.</div>
+        <div className="help-text">Kein Name und kein Konto nötig. Die Freigabe-Links gehen an diese Adresse bzw. Nummer.</div>
       </div>
 
       <Info title="Was kann meine Vertrauensperson sehen?">
-        Nur deine Anfragen auf vorzeitige Freigabe mit Betrag und Grund. Deinen Kontostand und deine Ausgaben sieht sie
+        Nur deine Anfragen auf vorzeitige Freigabe mit Topf, Betrag und Grund. Deinen Kontostand und deine Ausgaben sieht sie
         nicht.
       </Info>
     </StepLayout>
@@ -740,8 +746,9 @@ export function StepConfirm({ data, update, go }: ScreenProps) {
         label: 'Vault einrichten',
         disabled: !data.lockAccepted,
         onClick: () => {
-          const finished = { ...data, completed: true };
-          update({ completed: true });
+          const setupDate = toIsoDate(new Date());
+          const finished = { ...data, completed: true, setupDate };
+          update({ completed: true, setupDate });
           testlog.markCompleted(finished);
           go('/fertig');
         },
@@ -785,22 +792,29 @@ export function StepConfirm({ data, update, go }: ScreenProps) {
               key={p.kind}
               label={`${PART_LABEL[p.kind]} ${isOnTop(p.kind, data.cycle) ? 'zusätzlich ' : ''}${partWhen(p.kind, data)}`}
               value={
-                <span className="payout">
-                  {p.min === p.max ? '' : 'ca. '}
-                  {euro(p.max)}
-                </span>
+                <span className={`amt-${p.kind}`}>{euro(p.max)}</span>
               }
             />
           ))}
           {first && <Row label="Erste Auszahlung" value={fmtDate(first.date)} muted />}
         </SummaryBlock>
         <p className="help-text summary-note">
-          Du kannst jederzeit beliebige Beträge in Vault einzahlen. Jede Einzahlung wird nach diesen Regeln aufgeteilt und
-          ab Eingang über {PERIOD_DAYS} Tage ausgezahlt.
+          Du kannst jederzeit zusätzlich Geld in Vault einzahlen. Es wird nach diesen Regeln aufgeteilt und ab dem nächsten
+          Geldeingang am {data.incomeDay}. mit ausgezahlt.
         </p>
         <SummaryBlock title="Vertrauensperson" onEdit={() => go('/einrichtung/6')}>
-          <Row label={data.trustedName} value={data.trustedContact} muted />
+          <Row label="Freigabe-Links an" value={data.trustedContact} muted />
         </SummaryBlock>
+      </div>
+
+      <div className="card">
+        <h2>So kommt dein Geld zu Vault</h2>
+        <FundingChoice
+          debit={data.mandate.active}
+          amount={euro(dep.amount)}
+          day={data.incomeDay ?? 1}
+          onChange={(active) => update({ mandate: { active, from: null } })}
+        />
       </div>
     </StepLayout>
   );

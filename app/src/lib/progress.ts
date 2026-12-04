@@ -51,5 +51,5 @@ export function contactValid(contact: string): boolean {
 }
 
 export function trustedValid(d: SetupData): boolean {
-  return d.trustedName.trim().length > 0 && contactValid(d.trustedContact);
+  return contactValid(d.trustedContact);
 }

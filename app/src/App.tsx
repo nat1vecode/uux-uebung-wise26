@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { withBudgetRest, withDailyRest } from './lib/plan';
+import { toIsoDate, withBudgetRest, withDailyRest } from './lib/plan';
 import { maxReachableStep } from './lib/progress';
 import { loadJson, saveJson } from './lib/storage';
 import { testlog } from './lib/testlog';
@@ -55,6 +55,10 @@ function loadSetup(): SetupData {
   d.schedule = withDailyRest({ ...defaultSchedule, ...d.schedule });
   // Ältere Stände (Rücklage als Betrag, eigene Töpfe mit festen Beträgen) auf die Prozent-Töpfe zurücksetzen
   d.pots = Array.isArray(d.pots) ? withBudgetRest(d.pots) : PRESET_POTS;
+  if (!Array.isArray(d.releases)) d.releases = [];
+  if (d.standingOrder === undefined) d.standingOrder = null;
+  if (!d.mandate) d.mandate = { active: true, from: null };
+  if (d.completed && !d.setupDate) d.setupDate = toIsoDate(new Date());
   return d;
 }
 
@@ -118,7 +122,7 @@ export default function App() {
     case '/fertig':
       return <Done {...props} />;
     case '/uebersicht':
-      return <Dashboard {...props} />;
+      return <Dashboard {...props} resetSetup={resetSetup} />;
     case '/plan':
       return <PlanView {...props} />;
     case '/sus':
