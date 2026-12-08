@@ -481,7 +481,7 @@ sie Vertrauen in eine WebApp fassen, die ihr Geld sperrt.
     & \textbf{Ziel} & \textbf{Kategorien} \\
     \midrule
     Z1 & Testpersonen ohne Vorerfahrung richten einen Budgetplan mit
-         Betrag und Auszahlungszyklus in höchstens 3~Minuten ein. &
+         Betrag und Auszahlungszyklus in höchstens 5~Minuten ein. &
          quantitativ, Ease of Learning, absolut, Performanz \\
     Z2 & Mindestens 80~\% der Testpersonen schließen die Einrichtung
          ohne Hilfe ab. &
@@ -514,7 +514,7 @@ untersuchter Anwendungen entspricht~\parencite{sauro2011sus}.
     Z1 & Performanz-Metrik \emph{Time on Task}: Zeit vom Öffnen der
          Einrichtung bis zum Bestätigen des Auszahlungsplans (Task~1.5),
          ausgewertet aus der Bildschirmaufnahme. &
-         Median aller Testpersonen $\leq$~180~s &
+         Median aller Testpersonen $\leq$~300~s &
          Erste Nutzung im Usability-Test des Prototyps und erneut in
          der summativen Evaluation \\
     Z2 & Performanz-Metrik \emph{Erfolgsquote}: Anteil der Testpersonen,
@@ -658,6 +658,114 @@ Außerdem visualisierte es das Work Model als TikZ-Grafik und optimierte die For
 Kapitels sowie die Aufbereitung als LaTeX Dokument an speziellen Stellen (z.B. Tabellen, Referenzen). Alle Inhalte wurden von der Gruppe gründlich geprüft und überarbeitet.
 
 % =====================================================================
+\chapter{Implementierung}
+\label{kap:implementierung}
+
+\section{Produkt- oder Prozessorientierung}
+\label{sec:orientierung}
+
+Der implementierte Prototyp ist prozessorientiert gestaltet, da er Nutzende in einer festen Abfolge von Schritten durch die Einrichtung führt. Dies folgt direkt aus den Usability/UX-Zielen in \cref{kap:ziele}, die sich auf die Einrichtung beziehen. Demnach soll Vault von Studierenden ohne Vorerfahrung schnell und ohne Hilfe eingerichtet werden können. Die feste Reihenfolge von aufeinander aufbauenden Schritten entlastet die Nutzenden und nimmt ihnen die Entscheidung ab, was jeweils als Nächstes zu tun ist. Der Prozess der Einrichtung besteht aus sieben Schritten, die den Tasks 1.1 bis 1.7 aus dem Work Model (\cref{abb:workmodel}) entsprechen.
+
+
+\section{Task Flows}
+\label{sec:taskflows}
+
+Aus dem Work Model (\cref{abb:workmodel}) und den in \cref{sec:prototyp-tasks} festgelegten Tasks ergeben sich zwei Task Flows, mit denen alle drei untergeordneten Ziele getestet werden können: die Einrichtung (Task Flow 1) und die anschließende Übersicht inklusive Anpassungsmöglichkeiten (Task Flow 2). \cref{tab:taskflows} zeigt, welche Bildschirme welche Tasks abbilden.
+
+Der erste Task Flow führt in sieben Schritten durch die Einrichtung von Vault. Dabei werden die Änderungen aus dem Work Model umgesetzt, indem beispielsweise ein Budgetvorschlag automatisch berechnet wird, auf Grundlage zuvor gemachter Angaben der Nutzenden. Zudem sind die beiden neuen Tasks 1.5 und 1.6 enthalten, die die Prüfung des Auszahlungsplans und die Angabe einer Vertrauensperson betreffen. Task Flow 2 schließt daran an und bildet eine Übersicht über das verfügbare Budget und die nächste Auszahlung ab (Task 3.4). Anhand dieser Übersicht erhalten Nutzende zudem einen kompakten Überblick über derzeit aktive Einstellungen und können gegebenenfalls Anpassungen vornehmen. Z1 und Z2 werden mit Task Flow 1 getestet, wobei die Übersicht in Task Flow 2 dazu dient zu erkennen, ob der eingerichtete Plan dem Szenario entspricht. Z3 betrifft beide Task Flows, da beide den ersten Eindruck und das Vertrauen in Vault beeinflussen können. Automatisierte Tasks laufen im Hintergrund und werden daher nicht eigens abgebildet.
+
+\begin{table}[htbp]
+  \centering
+  \caption{Task Flows des Prototyps und zugehörige Tasks des Work Models}
+  \label{tab:taskflows}
+  \begin{tabularx}{\textwidth}{@{}l L l@{}}
+    \toprule
+    \textbf{Task Flow} & \textbf{Bildschirm} & \textbf{Task} \\
+    \midrule
+    1 Einrichtung & Startseite & -- \\
+                  & Einnahmen angeben & 1.1 \\
+                  & Fixkosten angeben & 1.2 \\
+                  & Budgetvorschlag prüfen und ggf. anpassen & 1.3 \\
+                  & Auszahlungszyklus wählen & 1.4 \\
+                  & Auszahlungsplan prüfen & 1.5 \\
+                  & Vertrauensperson angeben & 1.6 \\
+                  & Zusammenfassung und Bestätigung & 1.7 \\
+    \midrule
+    2 Übersicht   & Abschlussseite mit Hinweis zum Dauerauftrag & 2.1 \\
+                  & Übersicht mit verfügbarem Budget und nächster Auszahlung & 3.4 \\
+                  & Anpassungsmöglichkeiten für Töpfe und Zahlungseinstellungen & -- \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+
+\section{Vorgehen und Tech-Stack}
+\label{sec:vorgehen}
+
+Für den Prototypen wurden zunächst einige grobe Skizzen angefertigt, die die wichtigsten Ansichten des Prototyps zeigen (\cref{abb:skizzen}). Implementiert wurde der Prototyp anschließend als mobile WebApp mit React, TypeScript und Vite, da wir mit diesem Tech-Stack im bisherigen Studienverlauf in ähnlichen Projekten am meisten gearbeitet haben. Die Implementierung erfolgte dabei in Form eines iterativen KI-gestützten Coding-Prozesses, bei dem das KI-Modell Claude Opus 5.5~\parencite{ki-claude} mit Medium Effort zum Einsatz kam. Durch die Umsetzung als mobile WebApp kann der Prototyp auf sämtlichen Smartphones getestet werden, ohne dass eine Installation nötig ist. Dabei werden alle Eingaben der Nutzenden ausschließlich lokal im Browser verarbeitet, sodass keine Daten der Testpersonen übertragen werden. Darüber hinaus enthält der Prototyp einen Testmodus, der die Bearbeitungszeit für Z1 sowie den Erfolg bei Z2 automatisch erfasst und den SUS-Fragebogen für Z3 direkt im Anschluss an die Testaufgaben bereitstellt. Die Testergebnisse werden wieder nur lokal im Browser gespeichert und können von den Testleitenden exportiert werden.
+
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[height=0.7\textheight]{skizzen}
+  \caption{Skizzen der wichtigsten Ansichten vor der Implementierung}
+  \label{abb:skizzen}
+\end{figure}
+
+\section{Ergebnisse}
+\label{sec:ergebnisse-prototyp}
+\cref{abb:screenshots} zeigt ausgewählte Bildschirmansichten beider Task Flows. Jeder Schritt der Einrichtung ist auf einem eigenen Screen umgesetzt, während eine kontinuierliche Fortschrittsanzeige die aktuelle Position im Prozess anzeigt. Vor dem Abschluss können alle Angaben in einer Zusammenfassung geprüft und bearbeitet werden. Beide Task Flows wurden mit dem Testszenario vollständig durchgespielt, wobei die automatische Zeitmessung (Z1), Erfolgsprüfung (Z2) und der SUS-Fragebogen (Z3) im Testleitungsmodus wie geplant funktionierten.
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=0.3\linewidth]{screen-budget}\hfill
+  \includegraphics[width=0.3\linewidth]{screen-plan}\hfill
+  \includegraphics[width=0.3\linewidth]{screen-uebersicht}
+  \caption{Screenshots des Prototyps: Budgetvorschlag (links) und
+  Prüfung des Auszahlungsplans (Mitte) aus Task Flow~1 sowie die
+  Übersicht aus Task Flow~2 (rechts)}
+  \label{abb:screenshots}
+\end{figure}
+
+\section{Zugang zum Prototyp}
+\label{sec:prototyp-link}
+
+Der Prototyp befindet sich im Ordner \texttt{app} des GitHub-Repositorys \url{https://github.com/nat1vecode/uux-uebung-wise26}. Eine Anleitung zum lokalen Start befindet sich in der dortigen README-Datei.
+
+\section{Angepasste Ziele und Tests}
+\label{sec:anpassungen}
+
+Nachdem beide Gruppenmitglieder den Prototypen selbst durchgespielt haben, wurde beschlossen, die Einrichtungsdauer bezüglich Z1 von höchstens 3 Minuten (Median $\leq$~180~s) auf höchstens 5 Minuten (Median $\leq$~300~s) zu erhöhen, da die einzelnen Schritte der Einrichtung oft mehr Zeit in Anspruch nehmen als ursprünglich angenommen. Weitere Anpassungen der Ziele oder Tests wurden nicht vorgenommen.
+
+\section{Beiträge}
+\label{sec:beitraege-implementierung}
+
+\cref{tab:beitraege-implementierung} listet die Beiträge der
+Gruppenmitglieder zu diesem Kapitel auf.
+
+\beitragstabelle{implementierung}{Implementierung}{
+  Skizzen (\cref{abb:skizzen}) & Skizzen der wichtigsten Ansichten & Nathaniel Roumiantsev \\
+  Prototyp (\cref{sec:prototyp-link}) & Implementierung beider Task Flows und des Testleitungsmodus, README & Nathaniel Roumiantsev \\
+  Prüfung des Prototyps (\cref{sec:ergebnisse-prototyp,sec:anpassungen}) & Durchspielen der Task Flows, Prüfung des Testleitungsmodus, Anpassung von Z1 & Johannes Rehrl, Nathaniel Roumiantsev \\
+  Texte (\cref{sec:orientierung,sec:taskflows,sec:vorgehen}) & Orientierung, Task Flows, Vorgehen und Tech-Stack, Ergebnisse und Screenshots & Johannes Rehrl \\
+  Kosten-Nutzen-Tabelle & Reiter \enquote{Costs Prototype or Iteration} & Johannes Rehrl, Nathaniel Roumiantsev \\
+}
+
+\paragraph{Nutzung von KI-Tools und Automatisierung}
+Der Prototyp wurde vom 3.~bis 4.~Dezember 2026 mit Claude Code und dem
+Modell Claude Opus 5.5 (Effort medium)~\parencite{ki-claude} iterativ
+implementiert. Das Tool setzte das React/TypeScript-Projekt auf, erstellte
+Grundgerüst und Hauptfunktionalität und passte anschließend nach konkreten
+Beschreibungen der Gruppe Design, Texte und Details an. Zudem implementierte
+es den Testleitungsmodus auf Grundlage der Ziele und Task Flows. Die
+Funktionalität wurde von der Gruppe durch Durchspielen beider Task Flows
+geprüft. Für die Texte dieses Kapitels wurde Claude Code vom 4.~bis
+8.~Dezember 2026 genutzt, um die Gliederung anzulegen, die Anforderungen
+der Aufgabenstellung zusammenzufassen und punktuell Formulierungsvorschläge zu
+machen. Die Texte wurden von der Gruppe selbst verfasst, die Vorschläge
+geprüft und teilweise übernommen.
+
+% =====================================================================
 %  Weitere Aufgaben: für jede neue Aufgabe ein neues Kapitel nach dem
 %  gleichen Muster anlegen (Inhaltsabschnitte + Abschnitt "Beiträge").
 % =====================================================================
@@ -676,6 +784,7 @@ im Quellenverzeichnis referenziert.
 
 \begin{table}[htbp]
   \centering
+  \footnotesize
   \caption{Eingesetzte KI-Tools und Automatisierungen}
   \label{tab:ki-uebersicht}
   \begin{tabularx}{\textwidth}{@{}>{\raggedright\arraybackslash}p{0.19\textwidth} >{\raggedright\arraybackslash}p{0.14\textwidth} L >{\raggedright\arraybackslash}p{0.16\textwidth}@{}}
@@ -686,6 +795,8 @@ im Quellenverzeichnis referenziert.
     Claude Code mit Claude Opus 5.5 (claude-opus-5-5) & Kap.~2 & Grundgerüst des Kapitels und erste Formulierungen auf Basis des Vorbereitungsdokuments (7.~November 2026); Prüfung und Überarbeitung durch die Gruppe & Johannes Rehrl \\
     Faster Whisper XXL (Modell medium) & Kap.~2 & Lokale automatische Transkription der Interviewaufnahme, anschließend manuell korrigiert & Nathaniel Roumiantsev \\
     Claude Code mit Claude Opus 5.5 (claude-opus-5-5) & Kap.~3 & Strukturierung der Usability/UX-Ziele, Darstellung der Messung als Tabelle und Vorschläge zu Messmethoden und Zeitbezug, Visualisierung des Work Models als TikZ-Grafik, Optimierung der Formulierungen und der LaTeX-Aufbereitung an speziellen Stellen (z.\,B. Tabellen, Referenzen) (22., 23. und 24.~November 2026); Grundlage: bisherige Kapitel, von der Gruppe erarbeitete Ziele, Work Model und Konzeption; gründliche Prüfung und Überarbeitung durch die Gruppe & Nathaniel Roumiantsev \\
+    Claude Code mit Claude Opus 5.5 (claude-opus-5-5, Effort medium) & Kap.~4 & Implementierung des Prototyps: Projekt-Setup, Grundgerüst, Hauptfunktionalität, Anpassung von Design und Texten, Testleitungsmodus (3. und 4.~Dezember 2026); Prüfung durch Durchspielen der Task Flows & Nathaniel Roumiantsev \\
+    Claude Code mit Claude Opus 5.5 (claude-opus-5-5) & Kap.~4 & Gliederung des Kapitels, Zusammenfassung der Aufgabenstellung, Formulierungsvorschläge (4.--8.~Dezember 2026); Texte von der Gruppe verfasst sowie geprüft und überarbeitet & Johannes Rehrl \\
     \bottomrule
   \end{tabularx}
 \end{table}
