@@ -60,7 +60,7 @@ Eigene Töpfe (fester Betrag oder Prozent) sind optional unter „Selbst anpasse
 3. Szenario (in der Testleitung unter „Szenario für Testpersonen“) vorlesen oder ausgedruckt geben,
    Bildschirmaufnahme starten, Smartphone übergeben.
 4. Die Testperson richtet Vault ein. Die Messung läuft automatisch:
-   - **Z1 (Time on Task):** von „Einrichtung starten“ bis „Plan stimmt so“ (Task 1.5), Ziel Median ≤ 180 s
+   - **Z1 (Time on Task):** von „Einrichtung starten“ bis „Plan stimmt so“ (Task 1.5), Ziel Median ≤ 300 s
    - **Z2 (Erfolgsquote):** Abgleich mit dem Szenario (900 €, am 1., Fixkosten 485 €, ein beliebiger
      Auszahlungsplan, Vertrauensperson, bestätigt). Bei Hilfe „Hilfe durch Testleitung gegeben“ ankreuzen → zählt als Misserfolg.
      Die Testleitung kann das Ergebnis manuell überschreiben. Ziel ≥ 80 %

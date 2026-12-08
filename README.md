@@ -1,8 +1,31 @@
-# Living Document — LaTeX-Vorlage
+# Vault – UUX Engineering WiSe 26/27, Gruppe 2.4
+
+Repository mit dem Living Document und dem Prototyp der Gruppe 2.4
+(Johannes Rehrl, Nathaniel Roumiantsev).
+
+| Inhalt | Ort |
+| --- | --- |
+| Living Document (PDF) | [main.pdf](main.pdf) |
+| Prototyp (React, TypeScript, Vite) | [app/](app/) |
+
+## Prototyp starten
+
+Voraussetzung: Node.js ≥ 18.
+
+```bash
+cd app
+npm install
+npm run dev
+```
+
+Die Konsole zeigt eine lokale Adresse (`Local`) für den Browser und eine
+`Network`-Adresse für ein Smartphone im selben WLAN. Ausführliche Hinweise zu
+Task Flows, Testablauf und Testleitungsmodus: [app/README.md](app/README.md).
+
+# Living Document (LaTeX)
 
 Fertig vorbereitete Struktur. Es müssen nur noch die mit `\todo{...}`
 markierten Stellen in [main.tex](main.tex) durch eigene Inhalte ersetzt werden.
-Das Dokument kompiliert bereits fehler- und warnungsfrei (aktuell 11 Seiten).
 
 ## Dateien
 
